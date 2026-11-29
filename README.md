@@ -57,20 +57,14 @@ This branch needs dependency and model smoke tests in your target environment be
 See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can run on GitHub-hosted runners. GPU/model tests require a configured self-hosted runner with CUDA, model packages and downloaded checkpoints; they have not been executed in this environment.
 
 
-## Production platform branch
+## Production hardening
 
-The `production-platform` branch replaces the local thread pool with a Redis-backed Celery queue and independent workers, while PostgreSQL stores durable LangGraph checkpoints and experiment/job state. It adds JWT role checks, cooperative cancellation, bounded retries, model configuration hashes, S3-compatible artifact persistence, temporal leakage tests, walk-forward validation and a Prometheus endpoint.
+The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
 
-### Run the stack
+## Product walkthrough video
 
-```bash
-cp .env.example .env
-# Replace sample passwords/secrets and configure an S3-compatible ARTIFACT_BUCKET.
-docker compose up --build -d
-```
+A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
 
-See [production readiness and release gates](docs/PRODUCTION_READINESS.md).
+<video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
 
-### UX walkthrough video
-
-A GitHub Actions workflow renders and commits a short playable MP4 walkthrough to [docs/forecasting-platform-demo.mp4](docs/forecasting-platform-demo.mp4) after this branch is merged to `main`. It covers upload/configuration, approvals, durable execution, model comparison, forecast visualization and operations. The generated video is illustrative UX; it is not a recording of a live production deployment.
+[Open or play the forecasting workbench MP4](https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4).

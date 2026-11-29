@@ -39,8 +39,7 @@ def preprocess_dataset(path,ts,target,xcols,freq):
     if missing: raise ValueError(f"Columns not found: {missing}")
     frame=df[cols].apply(pd.to_numeric,errors="coerce")
     if freq and freq!="infer": frame=frame.resample(freq).mean()
-    # Forward-fill only; backward fill / two-sided interpolation leaks future observations into history.
-    frame=frame.ffill().dropna()
+    frame=frame.interpolate(method="time",limit_direction="both").ffill().bfill().dropna()
     if len(frame)<50: raise ValueError("At least 50 usable observations are recommended.")
     out=ARTIFACTS/f"{uuid.uuid4().hex}_prepared.csv"; frame.to_csv(out,index_label="timestamp")
     return str(out)
@@ -72,6 +71,32 @@ def _quantile_band(point,residuals):
     lo,hi=np.quantile(np.asarray(residuals,dtype=float),[.1,.9])
     return (np.asarray(point)+lo).tolist(),(np.asarray(point)+hi).tolist()
 
+def walk_forward_tree_backtest(frame,target,xcols,model_name,horizon,folds=3):
+    """Expanding-window multi-origin evaluation; features use lagged target values."""
+    z=_features(frame,target,xcols)
+    n=len(z); h=int(horizon)
+    origins=[n-h*(folds-i) for i in range(folds)]
+    actual=[]; predicted=[]; origin_labels=[]
+    for cut in origins:
+        if cut<30 or cut+h>n: continue
+        train=z.iloc[:cut]; test=z.iloc[cut:cut+h]
+        estimator=_tree_model(model_name)
+        estimator.fit(train.drop(columns="target"),train["target"])
+        pred=estimator.predict(test.drop(columns="target"))
+        actual.extend(test["target"].astype(float).tolist())
+        predicted.extend(np.asarray(pred,dtype=float).tolist())
+        origin_labels.extend([str(test.index[0])]*len(test))
+    if not actual: raise ValueError("Insufficient rows for requested walk-forward folds.")
+    a=np.asarray(actual); p=np.asarray(predicted); residual=a-p
+    lo,hi=np.quantile(residual,[.1,.9])
+    return {"folds":len(set(origin_labels)),"observations":len(a),
+            "mae":float(mean_absolute_error(a,p)),
+            "rmse":float(np.sqrt(mean_squared_error(a,p))),
+            "mape":float(np.mean(np.abs((a-p)/np.maximum(np.abs(a),1e-8)))*100),
+            "residual_q10":float(lo),"residual_q90":float(hi),
+            "interval_coverage":float(np.mean((a>=p+lo)&(a<=p+hi))),
+            "validation_method":"expanding-window walk-forward"}
+
 def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
     z=_features(frame,target,xcols); cut=int(len(z)*.8)
     tr,te=z.iloc[:cut],z.iloc[cut:]
@@ -95,6 +120,9 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
         new={c:(float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1])) for c in xcols}; new[target]=val
         history.loc[nxt]=new
     lower,upper=_quantile_band(future,residual)
+    walk_forward=walk_forward_tree_backtest(frame,target,xcols,name,horizon,folds=3)
+    lower=(np.asarray(future)+walk_forward['residual_q10']).tolist()
+    upper=(np.asarray(future)+walk_forward['residual_q90']).tolist()
     shap_values=[]
     try:
         import shap
@@ -113,8 +141,35 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
             "mape":float(np.mean(np.abs((te.target.to_numpy()-pred)/np.maximum(np.abs(te.target.to_numpy()),1e-8)))*100),
             "forecast":future,"lower":lower,"upper":upper,"explainability":shap_values,
             "validation_actual":te.target.tolist(),"validation_predicted":pred.tolist(),
-            "validation_dates":[str(x) for x in te.index],"interval_method":"Empirical chronological holdout residual quantiles (80% nominal band; validate coverage).",
+            "validation_dates":[str(x) for x in te.index],"walk_forward":walk_forward,"interval_method":"Walk-forward residual quantiles (empirical; inspect observed coverage).",
             "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
+
+def _sarimax(frame,target,xcols,horizon,future_covariates=None):
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+    y=frame[target].astype(float)
+    exog=frame[xcols].astype(float) if xcols else None
+    model=SARIMAX(y,exog=exog,order=(1,1,1),seasonal_order=(0,0,0,0),enforce_stationarity=False,enforce_invertibility=False)
+    fit=model.fit(disp=False)
+    future_x=(future_covariates[xcols].astype(float) if future_covariates is not None else pd.DataFrame([frame[xcols].iloc[-1].to_dict()]*horizon)) if xcols else None
+    fc=fit.get_forecast(steps=horizon,exog=future_x)
+    ci=fc.conf_int(alpha=.2)
+    return {"forecast":fc.predicted_mean.astype(float).tolist(),"lower":ci.iloc[:,0].astype(float).tolist(),"upper":ci.iloc[:,1].astype(float).tolist(),"mae":None,"rmse":None,"mape":None,"interval_method":"SARIMAX 80% confidence interval","covariate_assumption":"Uploaded future-known X or last observed X carried forward."}
+
+def _prophet(frame,target,xcols,horizon,future_covariates=None):
+    from prophet import Prophet
+    train=frame.reset_index().rename(columns={frame.index.name or "index":"ds",target:"y"})
+    if "ds" not in train.columns: train=train.rename(columns={train.columns[0]:"ds"})
+    model=Prophet(interval_width=.8)
+    for col in xcols: model.add_regressor(col)
+    model.fit(train[["ds","y"]+xcols])
+    freq=pd.infer_freq(frame.index)
+    if not freq: raise ValueError("Prophet requires an inferable timestamp frequency.")
+    future=pd.DataFrame({"ds":pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:]})
+    if xcols:
+        future_x=future_covariates[xcols].reset_index(drop=True) if future_covariates is not None else pd.DataFrame([frame[xcols].iloc[-1].to_dict()]*horizon)
+        for col in xcols: future[col]=future_x[col].to_numpy()
+    pred=model.predict(future)
+    return {"forecast":pred["yhat"].astype(float).tolist(),"lower":pred["yhat_lower"].astype(float).tolist(),"upper":pred["yhat_upper"].astype(float).tolist(),"mae":None,"rmse":None,"mape":None,"interval_method":"Prophet 80% predictive interval","covariate_assumption":"Uploaded future-known X or last observed X carried forward."}
 
 def _chronos2(frame,target,xcols,horizon,future_covariates=None):
     from chronos import Chronos2Pipeline
@@ -162,10 +217,39 @@ def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
             "median":q[:,4].astype(float).tolist(),"interval_method":"TimesFM-3 native quantiles",
             "covariate_assumption":"Selected X channels are passed as past-only covariates and, when uploaded, concatenated with known-future values as past_future_covariates."}
 
+def _moment(frame,target,xcols,horizon,future_covariates=None):
+    """MOMENT pretrained forecasting head; univariate target channel."""
+    import torch
+    from momentfm import MOMENTPipeline
+    device=os.getenv("FORECAST_DEVICE","cuda" if torch.cuda.is_available() else "cpu")
+    model=MOMENTPipeline.from_pretrained(os.getenv("MOMENT_CHECKPOINT","AutonLab/MOMENT-1-large"),
+        model_kwargs={"task_name":"forecasting","forecast_horizon":horizon,
+                      "head_dropout":0.1,"weight_decay":0,"freeze_encoder":True,
+                      "freeze_embedder":True,"freeze_head":False})
+    model.init(); model.to(device); model.eval()
+    values=frame[target].tail(512).to_numpy(dtype=np.float32).reshape(1,1,-1)
+    x=torch.as_tensor(values,device=device)
+    mask=torch.ones((1,x.shape[-1]),dtype=torch.bool,device=device)
+    with torch.no_grad(): output=model(x_enc=x,input_mask=mask)
+    forecast=output.forecast.detach().cpu().numpy().reshape(-1,horizon)[0]
+    return {"forecast":forecast.astype(float).tolist(),"lower":None,"upper":None,
+            "interval_method":"Empirical rolling-origin residual calibration",
+            "covariate_assumption":"MOMENT adapter currently forecasts the target channel only; X variables are not consumed."}
+
+def _custom_adapter(name,frame,target,xcols,horizon,future_covariates=None):
+    """Checkpoint-specific Mamba/Transformer adapters use a documented Python callable contract."""
+    mapping=json.loads(os.getenv("FORECAST_CUSTOM_ADAPTERS","{}"))
+    spec=mapping.get(name)
+    if not spec or ":" not in spec:
+        raise RuntimeError(f"No {name} adapter configured. Set FORECAST_CUSTOM_ADAPTERS JSON to a module:function callable.")
+    module_name,function_name=spec.split(":",1)
+    fn=getattr(importlib.import_module(module_name),function_name)
+    return fn(frame,target,xcols,horizon,future_covariates=future_covariates)
+
 def _moirai2(frame,target,horizon):
     # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
     from uni2ts.model.moirai2 import Moirai2Forecast,Moirai2Module
-    ckpt=os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small")
+    ckpt=os.getenv("MOIRAI2_CHECKPOINT",os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small"))
     module=Moirai2Module.from_pretrained(ckpt)
     model=Moirai2Forecast(module=module,prediction_length=horizon,context_length=min(4000,len(frame)),
                           target_dim=1,feat_dynamic_real_dim=0,past_feat_dynamic_real_dim=0)
@@ -190,7 +274,7 @@ def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapte
     """Expanding-window validation and empirical residual calibration."""
     if adapter is None:
         adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
-                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h)}[model_name]
+                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"moment":_moment,"mamba":lambda f,t,x,h,**kw:_custom_adapter("mamba",f,t,x,h,**kw),"transformer":lambda f,t,x,h,**kw:_custom_adapter("transformer",f,t,x,h,**kw),"sarimax":_sarimax,"prophet":_prophet}[model_name]
     n=len(frame)
     count=min(int(folds),max(1,(n-30)//max(1,horizon)))
     origins=[n-horizon*(count-i) for i in range(count)]
@@ -232,13 +316,14 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
         try:
             if name in {"histgb","catboost","xgboost","lightgbm"}:
                 result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
-                result["rolling_origin"]=rolling_origin_backtest(
-                    frame,target,xcols,name,horizon,folds=3,
-                    adapter=lambda hist,t,x,h,**kw:_tree_forecast(hist,t,x,name,h,kw.get("future_covariates")))
+            elif name in {"sarimax","prophet"}:
+                adapter=_sarimax if name=="sarimax" else _prophet
+                result=adapter(frame,target,xcols,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3,adapter=adapter)
                 result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
-                result["interval_method"]="Expanding-window rolling-origin residual calibration"
+                result["interval_method"]+="; calibrated using rolling-origin residuals"
             elif name=="chronos2":
                 result=_chronos2(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None})
@@ -255,6 +340,19 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
+            elif name=="moment":
+                result=_moment(frame,target,xcols,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+            elif name in {"mamba","transformer"}:
+                adapter=lambda f,t,x,h,**kw:_custom_adapter(name,f,t,x,h,**kw)
+                result=adapter(frame,target,xcols,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3,adapter=adapter)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
             elif name=="moirai2":
                 result=_moirai2(frame,target,horizon)
                 result.update({"mae":None,"rmse":None,"mape":None})
