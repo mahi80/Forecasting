@@ -43,6 +43,15 @@ The `enterprise-forecasting-upgrade` branch adds:
 
 Install `requirements-enterprise.txt`, configure `CHECKPOINT_DATABASE_URL`, then run `uvicorn app.main:app --reload`. See [Enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md).
 
-**Model constraints:** Chronos-2 and TimesFM 3 accept multivariate/covariate inputs. Moirai 2.0 adapter is univariate. TimesFM 3 self-hosted weights are non-commercial; use authorized Google Cloud inference for commercial workloads. Future-known covariates require a separate future-data upload and are not fabricated by this release.
+**Model constraints:** Chronos-2 and TimesFM 3 accept multivariate/covariate inputs. Moirai 2.0 adapter is univariate. TimesFM 3 self-hosted weights are non-commercial; use authorized Google Cloud inference for commercial workloads. The experiment UI now accepts an optional validated future-known covariate CSV; foundation models use expanding-window rolling-origin backtesting and empirical residual interval calibration.
 
 This branch needs dependency and model smoke tests in your target environment before production rollout.
+
+
+### Final pre-production work added
+
+- Optional future-known covariate CSV upload, strict horizon/timestamp validation and adapter-specific covariate routing.
+- Three expanding-window rolling-origin folds for Chronos-2, TimesFM 3 and Moirai 2.0; empirical residual calibration and interval coverage diagnostics.
+- PostgreSQL checkpoint integration test plus opt-in CUDA/model-checkpoint smoke tests and GitHub Actions workflow (`.github/workflows/integration.yml`).
+
+See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can run on GitHub-hosted runners. GPU/model tests require a configured self-hosted runner with CUDA, model packages and downloaded checkpoints; they have not been executed in this environment.
