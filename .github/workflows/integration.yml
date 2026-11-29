@@ -1,6 +1,8 @@
 name: Enterprise integration tests
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
     paths:
