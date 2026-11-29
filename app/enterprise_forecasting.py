@@ -133,10 +133,12 @@ def _chronos2(frame,target,xcols,horizon):
             "covariate_assumption":"Selected regressors are supplied as past-only covariates in the Chronos-2 long-format input."}
 
 def _timesfm3(frame,target,xcols,horizon):
+    if os.getenv("TIMESFM3_NONCOMMERCIAL_ACK", "").lower() not in ("1", "true", "yes"):
+        raise RuntimeError("TimesFM 3 self-hosted weights are non-commercial. Set TIMESFM3_NONCOMMERCIAL_ACK=true only for eligible non-commercial evaluation; use an authorized Google Cloud endpoint for commercial workloads.")
     import numpy as np
     from timesfm3 import TimesFM3Evaluator, ModelConfig
     config=ModelConfig(checkpoint_path=os.getenv("TIMESFM3_CHECKPOINT","google/timesfm-3.0-pytorch"),
-                       per_core_batch_size=1,device=os.getenv("FORECAST_DEVICE","cuda"))
+                       per_core_batch_size=1,device=os.getenv("FORECAST_DEVICE","auto"))
     model=TimesFM3Evaluator(config)
     y=frame[target].to_numpy(dtype=np.float32).reshape(1,-1)
     cov=frame[xcols].to_numpy(dtype=np.float32).T if xcols else None
