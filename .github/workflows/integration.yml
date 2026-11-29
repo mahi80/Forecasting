@@ -1,0 +1,54 @@
+name: Enterprise integration tests
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "tests/**"
+      - "requirements-enterprise.txt"
+      - ".github/workflows/integration.yml"
+
+jobs:
+  postgres-checkpoint:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: forecasting
+          POSTGRES_USER: forecast
+          POSTGRES_PASSWORD: forecast-test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U forecast -d forecasting"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      RUN_POSTGRES_INTEGRATION: "1"
+      CHECKPOINT_DATABASE_URL: postgresql://forecast:forecast-test@localhost:5432/forecasting
+      EXPERIMENT_DATABASE_URL: sqlite:///./data/integration.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-enterprise.txt pytest
+      - run: pytest -q tests/test_future_covariates.py tests/test_rolling_backtest.py tests/test_enterprise_graph.py tests/integration/test_postgres_checkpoint.py
+
+  gpu-model-checkpoints:
+    # Configure a self-hosted runner with these labels and preinstalled model extras/checkpoints.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, x64, gpu]
+    env:
+      RUN_MODEL_INTEGRATION: "1"
+      FORECAST_DEVICE: cuda
+      TIMESFM3_NONCOMMERCIAL_ACK: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements-enterprise.txt pytest
+      - run: pytest -q tests/integration/test_model_checkpoints.py
