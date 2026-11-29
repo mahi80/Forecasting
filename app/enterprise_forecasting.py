@@ -231,13 +231,21 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
             elif name=="chronos2":
                 result=_chronos2(frame,target,xcols,horizon,future_covariates)
-                result.update({"mae":None,"rmse":None,"mape":None,"validation_note":"Foundation model zero-shot forecast; add rolling-origin benchmark runs for apples-to-apples scoring."})
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
             elif name=="timesfm3":
                 result=_timesfm3(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None,"validation_note":"Foundation model zero-shot forecast; add rolling-origin benchmark runs for apples-to-apples scoring."})
             elif name=="moirai2":
                 result=_moirai2(frame,target,horizon)
-                result.update({"mae":None,"rmse":None,"mape":None,"validation_note":"Univariate foundation-model adapter; covariates not used."})
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Moirai-2 native quantiles calibrated using expanding-window rolling-origin residuals"
             else:
                 result={"error":"Unknown or not-yet-implemented model adapter."}
             result["model"]=name
