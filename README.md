@@ -60,3 +60,11 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 ## Production hardening
 
 The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
+
+## Product walkthrough video
+
+A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
+
+<video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
+
+[Open or play the forecasting workbench MP4](https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4).
