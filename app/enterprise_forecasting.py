@@ -169,7 +169,7 @@ def _moirai2(frame,target,horizon):
             "interval_method":"Moirai-2 sampled predictive distribution",
             "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
 
-def run_benchmarks(path,target,xcols,models,horizon,freq="D"):
+def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None):
     frame=pd.read_csv(path,index_col=0,parse_dates=True)
     results=[]
     for name in models:
@@ -191,4 +191,6 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D"):
         except Exception as exc:
             result={"model":name,"error":f"{type(exc).__name__}: {exc}"}
         results.append(result)
+        if progress_callback:
+            progress_callback(len(results), len(models), name)
     return results
