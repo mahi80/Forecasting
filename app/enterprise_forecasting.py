@@ -153,22 +153,25 @@ def _timesfm3(frame,target,xcols,horizon):
             "covariate_assumption":"All selected X variables are passed as past-only covariate channels."}
 
 def _moirai2(frame,target,horizon):
-    # Moirai 2.0 is univariate according to its published model card. Do not silently pass X as native covariates.
+    # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
     from uni2ts.model.moirai2 import Moirai2Forecast,Moirai2Module
-    import torch
     ckpt=os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small")
     module=Moirai2Module.from_pretrained(ckpt)
     model=Moirai2Forecast(module=module,prediction_length=horizon,context_length=min(4000,len(frame)),
                           target_dim=1,feat_dynamic_real_dim=0,past_feat_dynamic_real_dim=0)
     values=frame[target].to_numpy(dtype=np.float32)
-    samples=model.predict([values])
-    arr=samples.detach().cpu().numpy() if hasattr(samples,"detach") else np.asarray(samples)
-    # Shape is [batch, samples, horizon, target_dim]; form empirical sample quantiles.
-    draws=arr[0,:,:,0] if arr.ndim==4 else arr.reshape(-1,horizon)
-    return {"forecast":np.quantile(draws,.5,axis=0).astype(float).tolist(),
-            "lower":np.quantile(draws,.1,axis=0).astype(float).tolist(),
-            "upper":np.quantile(draws,.9,axis=0).astype(float).tolist(),
-            "interval_method":"Moirai-2 sampled predictive distribution",
+    output=model.predict([values])
+    arr=output.detach().cpu().numpy() if hasattr(output,"detach") else np.asarray(output)
+    if arr.ndim == 3:
+        # [batch, quantile, horizon]; Moirai-2 model cards/examples expose nine quantile levels.
+        q=arr[0]
+        if q.shape[0] < 3: raise ValueError(f"Unexpected Moirai quantile shape: {arr.shape}")
+        lower=q[0,:horizon]; median=q[q.shape[0]//2,:horizon]; upper=q[-1,:horizon]
+    else:
+        raise ValueError(f"Unexpected Moirai-2 output shape {arr.shape}; expected [batch, quantile, horizon].")
+    return {"forecast":median.astype(float).tolist(),"lower":lower.astype(float).tolist(),
+            "upper":upper.astype(float).tolist(),
+            "interval_method":"Moirai-2 native quantile forecast",
             "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
 
 def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None):
