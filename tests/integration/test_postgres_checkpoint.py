@@ -19,3 +19,9 @@ def test_postgres_saver_persists_and_restores_graph_state(monkeypatch,tmp_path):
         snapshot=graph.get_state(config)
         assert snapshot.values["job_id"]==thread
         assert snapshot.tasks and snapshot.tasks[0].interrupts
+    # Re-open a fresh saver/graph to prove the interrupt survives connection/process lifecycle.
+    with PostgresSaver.from_conn_string(url) as saver:
+        graph=eg.build_forecast_graph(saver)
+        config={"configurable":{"thread_id":thread}}
+        restored=graph.get_state(config)
+        assert restored.tasks and restored.tasks[0].interrupts
