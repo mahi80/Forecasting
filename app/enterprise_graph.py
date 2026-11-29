@@ -4,7 +4,6 @@ import json, os, uuid
 os.environ.setdefault('LANGGRAPH_STRICT_MSGPACK', 'true')
 from pathlib import Path
 from typing import Any, TypedDict
-from concurrent.futures import ThreadPoolExecutor
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -121,7 +120,6 @@ def build_forecast_graph(checkpointer):
     g.add_edge("persist",END); g.add_edge("rejected",END)
     return g.compile(checkpointer=checkpointer)
 
-POOL=ThreadPoolExecutor(max_workers=3)
 def _db_url():
     url=os.getenv("CHECKPOINT_DATABASE_URL")
     if not url: raise RuntimeError("CHECKPOINT_DATABASE_URL is required. Configure PostgreSQL; no in-memory fallback is used.")
@@ -169,12 +167,15 @@ def _sync_status(job_id):
 def start_workflow(state: ForecastState):
     job=state["job_id"]
     upsert_experiment(job,state["file_path"],"queued",{"target":state["target"],"models":state["models"]})
-    POOL.submit(_run_initial,state)
+    from .queue import celery_app
+    result=celery_app.send_task('app.tasks.run_initial',args=[state],task_id=job)
+    upsert_experiment(job,state['file_path'],'queued',{'target':state['target'],'models':state['models'],'celery_task_id':result.id})
     return job
 
 def resume_workflow(job_id: str, approved: bool, notes: str="", approved_model: str|None=None):
     answer={"approved":approved,"notes":notes,"approved_model":approved_model}
-    POOL.submit(_run_resume,job_id,answer)
+    from .queue import celery_app
+    celery_app.send_task('app.tasks.run_resume',args=[job_id,answer],task_id=f'{job_id}-resume-{uuid.uuid4().hex[:8]}')
 
 def workflow_snapshot(job_id: str):
     config={"configurable":{"thread_id":job_id}}
