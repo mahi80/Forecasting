@@ -1,5 +1,8 @@
 name: Render playable UX walkthrough
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/**','.github/workflows/render-demo.yml']
   workflow_dispatch:
 jobs:
   render:
@@ -9,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: production-platform
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -22,4 +25,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/forecasting-platform-demo.mp4
           git commit -m "Add playable forecasting platform UX walkthrough" || exit 0
-          git push origin HEAD:production-platform
+          git push origin HEAD:main
