@@ -1,0 +1,18 @@
+"""Real PostgreSQL checkpoint test; opt in with RUN_POSTGRES_INTEGRATION=1."""
+import os, uuid, pytest
+pytestmark=pytest.mark.skipif(os.getenv("RUN_POSTGRES_INTEGRATION")!="1",reason="requires live PostgreSQL integration environment")
+
+def test_postgres_saver_persists_and_restores_graph_state():
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from app.enterprise_graph import build_forecast_graph
+    url=os.environ["CHECKPOINT_DATABASE_URL"]
+    thread="pg-integration-"+uuid.uuid4().hex
+    with PostgresSaver.from_conn_string(url) as saver:
+        saver.setup()
+        graph=build_forecast_graph(saver)
+        config={"configurable":{"thread_id":thread}}
+        graph.invoke({"job_id":thread,"file_path":"/tmp/does-not-exist.csv","timestamp_col":"date","target":"y",
+                      "regressors":[],"frequency":"D","horizon":1,"models":["histgb"],"approval_notes":[]},config=config)
+        snapshot=graph.get_state(config)
+        assert snapshot.values["job_id"]==thread
+        assert snapshot.tasks and snapshot.tasks[0].interrupts
