@@ -76,9 +76,12 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
         except Exception as exc:
             raise HTTPException(400,f"Invalid future covariate CSV: {exc}")
     job=uuid.uuid4().hex
-    state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
+    from .artifacts import put_artifact
+    source_uri=put_artifact(str(p),f"uploads/{job}/source.csv")
+    future_uri=put_artifact(str(future_path),f"uploads/{job}/future-covariates.csv") if future_path else None
+    state={"job_id":job,"file_path":source_uri,"timestamp_col":timestamp_col,"target":target,
            "regressors":regressors,"models":models,"frequency":frequency,"horizon":horizon,
-           "future_covariates_path":str(future_path) if future_path else None,
+           "future_covariates_path":future_uri,
            "status":"queued","approval_notes":[]}
     from .experiment_store import upsert_experiment
     upsert_experiment(job,str(p),"queued",{"workflow_state":state,"target":target,"models":models})
@@ -103,8 +106,10 @@ def job_page(request:Request,job:str):
         pending=None
         snap={"next":[]}
     chart_html=None; shap_html=None
-    if state.get("model_results") and state.get("prepared_path"):
-        chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
+    if state.get("model_results") and (state.get("prepared_path") or state.get("prepared_artifact")):
+        from .artifacts import materialize_artifact
+        prepared_path=materialize_artifact(state.get("prepared_artifact") or state["prepared_path"])
+        chart_html=forecast_chart(prepared_path,state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
         shap_html=explainability_chart(state["model_results"],state.get("approved_model") or state.get("champion"))
     exp=get_experiment(job)
     default_progress=100 if state.get("status") in ("completed","rejected") else 90 if state.get("model_results") else 45 if state.get("prepared_path") else 20 if state.get("profile") else 5
@@ -138,7 +143,9 @@ def download_forecast(job:str):
     if not exp: raise HTTPException(404,"Experiment not found.")
     if exp["status"]!="completed": raise HTTPException(409,"Forecast has not been approved.")
     state=workflow_snapshot(job)["values"]
-    df=forecast_csv(state["prepared_path"],state["target"],state["model_results"],state["approved_model"])
+    from .artifacts import materialize_artifact
+    prepared_path=materialize_artifact(state.get("prepared_artifact") or state["prepared_path"])
+    df=forecast_csv(prepared_path,state["target"],state["model_results"],state["approved_model"])
     return StreamingResponse(iter([df.to_csv(index=False)]),media_type="text/csv",
                              headers={"Content-Disposition":f'attachment; filename="{job}_forecast.csv"'})
 
