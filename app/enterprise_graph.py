@@ -120,7 +120,8 @@ def _rejected(state: ForecastState):
     return {"status":"rejected"}
 
 def _route(state: ForecastState):
-    if state.get("status")=="cancelled": return "cancel"
+    from .experiment_store import is_cancel_requested
+    if state.get("status")=="cancelled" or is_cancel_requested(state.get("job_id","")): return "cancel"
     return "continue" if state.get("status") != "rejected" else "stop"
 
 def _mark_cancelled(state: ForecastState):
