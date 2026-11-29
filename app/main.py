@@ -24,6 +24,8 @@ MODEL_OPTIONS=[
  {"id":"catboost","label":"CatBoost","kind":"Gradient boosting"},
  {"id":"xgboost","label":"XGBoost","kind":"Gradient boosting"},
  {"id":"lightgbm","label":"LightGBM","kind":"Gradient boosting"},
+ {"id":"sarimax","label":"SARIMAX","kind":"Statistical multivariate model"},
+ {"id":"prophet","label":"Prophet","kind":"Additive forecasting model"},
  {"id":"chronos2","label":"Amazon Chronos-2","kind":"Foundation model · multivariate covariates"},
  {"id":"timesfm3","label":"Google TimesFM 3","kind":"Foundation model · native multivariate"},
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
