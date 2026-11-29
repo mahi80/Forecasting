@@ -13,3 +13,8 @@ celery[redis]>=5.4
 PyJWT[crypto]>=2.9
 boto3>=1.35
 prometheus-client>=0.21
+
+# Optional foundation-model extras (install only when enabled):
+# momentfm>=0.1.1
+# transformers>=4.45
+# mamba-ssm requires a CUDA/toolchain-compatible build; use a custom adapter module.
