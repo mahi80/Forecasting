@@ -4,6 +4,7 @@ pytestmark=pytest.mark.skipif(os.getenv("RUN_POSTGRES_INTEGRATION")!="1",reason=
 
 def test_postgres_saver_persists_and_restores_graph_state(monkeypatch,tmp_path):
     from langgraph.checkpoint.postgres import PostgresSaver
+    from langgraph.types import Command
     import app.enterprise_graph as eg
     monkeypatch.setattr(eg,"profile_and_diagnose",lambda *a:({"rows":60,"columns":["y"]},{"y":{"note":"ok"}}))
     url=os.environ["CHECKPOINT_DATABASE_URL"]
@@ -25,3 +26,7 @@ def test_postgres_saver_persists_and_restores_graph_state(monkeypatch,tmp_path):
         config={"configurable":{"thread_id":thread}}
         restored=graph.get_state(config)
         assert restored.tasks and restored.tasks[0].interrupts
+        graph.invoke(Command(resume={"approved":True,"notes":"postgres resume test"}),config=config)
+        resumed=graph.get_state(config)
+        assert resumed.tasks and resumed.tasks[0].interrupts
+        assert resumed.tasks[0].interrupts[0].value["stage"]=="training_review"
