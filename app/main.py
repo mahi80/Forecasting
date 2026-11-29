@@ -75,8 +75,12 @@ def job_page(request:Request,job:str):
     if state.get("model_results") and state.get("prepared_path"):
         chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
         shap_html=explainability_chart(state["model_results"],state.get("approved_model") or state.get("champion"))
+    exp=get_experiment(job)
+    default_progress=100 if state.get("status") in ("completed","rejected") else 90 if state.get("model_results") else 45 if state.get("prepared_path") else 20 if state.get("profile") else 5
+    progress=(exp or {}).get("payload",{}).get("progress",default_progress)
+    message=(exp or {}).get("payload",{}).get("message")
     return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
-        "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"]})
+        "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"],"progress":progress,"message":message})
 
 @app.post("/jobs/{job}/approve")
 def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str=Form("")):
