@@ -36,6 +36,7 @@ class ForecastState(TypedDict, total=False):
     approval_notes: list[dict[str, Any]]
 
 def _review_data(state: ForecastState):
+    _check_cancelled(state['job_id'])
     answer = interrupt({"stage":"data_review","title":"Approve data diagnostics",
                         "profile":state.get("profile"),"diagnostics":state.get("diagnostics"),
                         "message":"Review timestamp quality, missing values and stationarity tests."})
@@ -44,6 +45,7 @@ def _review_data(state: ForecastState):
     return {"status":"running" if answer.get("approved") else "rejected","approval_notes":notes}
 
 def _review_training(state: ForecastState):
+    _check_cancelled(state['job_id'])
     answer = interrupt({"stage":"training_review","title":"Approve preprocessing and model run",
                         "prepared_path":state.get("prepared_path"),"models":state.get("models"),
                         "horizon":state.get("horizon"),
@@ -53,6 +55,7 @@ def _review_training(state: ForecastState):
     return {"status":"running" if answer.get("approved") else "rejected","approval_notes":notes}
 
 def _review_champion(state: ForecastState):
+    _check_cancelled(state['job_id'])
     answer = interrupt({"stage":"champion_review","title":"Approve forecast publication",
                         "leaderboard":state.get("model_results"),"recommended":state.get("champion"),
                         "message":"Review metrics, intervals and explanations before publishing the selected forecast."})
