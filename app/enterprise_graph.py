@@ -1,6 +1,7 @@
 """Durable LangGraph workflow with PostgreSQL checkpoints and resumable human approvals."""
 from __future__ import annotations
 import json, os, uuid
+os.environ.setdefault('LANGGRAPH_STRICT_MSGPACK', 'true')
 from pathlib import Path
 from typing import Any, TypedDict
 from concurrent.futures import ThreadPoolExecutor
@@ -115,18 +116,24 @@ def _db_url():
 
 def _run_initial(state: ForecastState):
     job=state["job_id"]; config={"configurable":{"thread_id":job}}
-    with PostgresSaver.from_conn_string(_db_url()) as saver:
-        saver.setup()
-        graph=build_forecast_graph(saver)
-        graph.invoke(state,config=config)
-    _sync_status(job)
+    try:
+        with PostgresSaver.from_conn_string(_db_url()) as saver:
+            saver.setup()
+            graph=build_forecast_graph(saver)
+            graph.invoke(state,config=config)
+        _sync_status(job)
+    except Exception as exc:
+        upsert_experiment(job,state.get("file_path",""),"failed",{"error":f"{type(exc).__name__}: {exc}"})
 
 def _run_resume(job_id: str, answer: dict):
     config={"configurable":{"thread_id":job_id}}
-    with PostgresSaver.from_conn_string(_db_url()) as saver:
-        graph=build_forecast_graph(saver)
-        graph.invoke(Command(resume=answer),config=config)
-    _sync_status(job_id)
+    try:
+        with PostgresSaver.from_conn_string(_db_url()) as saver:
+            graph=build_forecast_graph(saver)
+            graph.invoke(Command(resume=answer),config=config)
+        _sync_status(job_id)
+    except Exception as exc:
+        upsert_experiment(job_id,"","failed",{"error":f"{type(exc).__name__}: {exc}"})
 
 def _sync_status(job_id):
     config={"configurable":{"thread_id":job_id}}
@@ -143,7 +150,7 @@ def _sync_status(job_id):
         payload={"status":status,"stage":pending.get("stage") if pending else status,
                  "progress":20 if pending and pending.get("stage")=="data_review" else 45 if pending and pending.get("stage")=="training_review" else 90 if pending else 100 if status in ("completed","rejected") else 10,
                  "message":pending.get("message") if pending else status.title(),
-                 "interrupt":pending,"state":values}
+                 "interrupt":pending,"state":values,"target":values.get("target"),"champion":values.get("champion"),"approved_model":values.get("approved_model"),"model_results":values.get("model_results",[])}
         upsert_experiment(job_id, values.get("file_path",""), status, payload)
 
 def start_workflow(state: ForecastState):
