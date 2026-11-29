@@ -144,6 +144,33 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
             "validation_dates":[str(x) for x in te.index],"walk_forward":walk_forward,"interval_method":"Walk-forward residual quantiles (empirical; inspect observed coverage).",
             "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
 
+def _sarimax(frame,target,xcols,horizon,future_covariates=None):
+    from statsmodels.tsa.statespace.sarimax import SARIMAX
+    y=frame[target].astype(float)
+    exog=frame[xcols].astype(float) if xcols else None
+    model=SARIMAX(y,exog=exog,order=(1,1,1),seasonal_order=(0,0,0,0),enforce_stationarity=False,enforce_invertibility=False)
+    fit=model.fit(disp=False)
+    future_x=(future_covariates[xcols].astype(float) if future_covariates is not None else pd.DataFrame([frame[xcols].iloc[-1].to_dict()]*horizon)) if xcols else None
+    fc=fit.get_forecast(steps=horizon,exog=future_x)
+    ci=fc.conf_int(alpha=.2)
+    return {"forecast":fc.predicted_mean.astype(float).tolist(),"lower":ci.iloc[:,0].astype(float).tolist(),"upper":ci.iloc[:,1].astype(float).tolist(),"mae":None,"rmse":None,"mape":None,"interval_method":"SARIMAX 80% confidence interval","covariate_assumption":"Uploaded future-known X or last observed X carried forward."}
+
+def _prophet(frame,target,xcols,horizon,future_covariates=None):
+    from prophet import Prophet
+    train=frame.reset_index().rename(columns={frame.index.name or "index":"ds",target:"y"})
+    if "ds" not in train.columns: train=train.rename(columns={train.columns[0]:"ds"})
+    model=Prophet(interval_width=.8)
+    for col in xcols: model.add_regressor(col)
+    model.fit(train[["ds","y"]+xcols])
+    freq=pd.infer_freq(frame.index)
+    if not freq: raise ValueError("Prophet requires an inferable timestamp frequency.")
+    future=pd.DataFrame({"ds":pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:]})
+    if xcols:
+        future_x=future_covariates[xcols].reset_index(drop=True) if future_covariates is not None else pd.DataFrame([frame[xcols].iloc[-1].to_dict()]*horizon)
+        for col in xcols: future[col]=future_x[col].to_numpy()
+    pred=model.predict(future)
+    return {"forecast":pred["yhat"].astype(float).tolist(),"lower":pred["yhat_lower"].astype(float).tolist(),"upper":pred["yhat_upper"].astype(float).tolist(),"mae":None,"rmse":None,"mape":None,"interval_method":"Prophet 80% predictive interval","covariate_assumption":"Uploaded future-known X or last observed X carried forward."}
+
 def _chronos2(frame,target,xcols,horizon,future_covariates=None):
     from chronos import Chronos2Pipeline
     device=os.getenv("FORECAST_DEVICE","cuda")
