@@ -39,7 +39,8 @@ def preprocess_dataset(path,ts,target,xcols,freq):
     if missing: raise ValueError(f"Columns not found: {missing}")
     frame=df[cols].apply(pd.to_numeric,errors="coerce")
     if freq and freq!="infer": frame=frame.resample(freq).mean()
-    frame=frame.interpolate(method="time",limit_direction="both").ffill().bfill().dropna()
+    # Forward-fill only; backward fill / two-sided interpolation leaks future observations into history.
+    frame=frame.ffill().dropna()
     if len(frame)<50: raise ValueError("At least 50 usable observations are recommended.")
     out=ARTIFACTS/f"{uuid.uuid4().hex}_prepared.csv"; frame.to_csv(out,index_label="timestamp")
     return str(out)
@@ -231,6 +232,13 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
         try:
             if name in {"histgb","catboost","xgboost","lightgbm"}:
                 result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(
+                    frame,target,xcols,name,horizon,folds=3,
+                    adapter=lambda hist,t,x,h,**kw:_tree_forecast(hist,t,x,name,h,kw.get("future_covariates")))
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Expanding-window rolling-origin residual calibration"
             elif name=="chronos2":
                 result=_chronos2(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None})

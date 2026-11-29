@@ -1,6 +1,6 @@
 from pathlib import Path
 import os, uuid
-from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -9,11 +9,15 @@ from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
 from .experiment_store import list_experiments, get_experiment
 from .visualization import forecast_chart, explainability_chart, forecast_csv
 from .future_covariates import validate_future_covariates
+from .auth import require_roles
+from .experiment_store import request_cancel, mark_task
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
-app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
+app=FastAPI(title="Multivariate Forecasting Workbench",version="2.1.0")
+from prometheus_fastapi_instrumentator import Instrumentator
+Instrumentator().instrument(app).expose(app,endpoint="/metrics",dependencies=[Depends(require_roles("admin"))])
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
 
 MODEL_OPTIONS=[
@@ -26,7 +30,7 @@ MODEL_OPTIONS=[
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
 ]
 
-@app.get("/",response_class=HTMLResponse)
+@app.get("/",response_class=HTMLResponse,dependencies=[Depends(require_roles("forecaster","reviewer","admin"))])
 def home(request:Request):
     return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
 
@@ -34,7 +38,7 @@ def home(request:Request):
 def health():
     return {"status":"ok","checkpoint_backend":"postgresql","workflow":"langgraph"}
 
-@app.post("/upload",response_class=HTMLResponse)
+@app.post("/upload",response_class=HTMLResponse,dependencies=[Depends(require_roles("forecaster","admin"))])
 async def upload(request:Request,file:UploadFile=File(...)):
     if not file.filename.lower().endswith(".csv"): raise HTTPException(400,"Please upload a CSV file.")
     content=await file.read()
@@ -46,7 +50,7 @@ async def upload(request:Request,file:UploadFile=File(...)):
         path.unlink(missing_ok=True); raise HTTPException(400,f"Invalid CSV: {exc}")
     return templates.TemplateResponse("config.html",{"request":request,"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
 
-@app.post("/jobs")
+@app.post("/jobs",dependencies=[Depends(require_roles("forecaster","admin"))])
 async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
                regressors:list[str]=Form([]),models:list[str]=Form(["histgb"]),
                frequency:str=Form("D"),horizon:int=Form(7),
@@ -72,14 +76,19 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
         except Exception as exc:
             raise HTTPException(400,f"Invalid future covariate CSV: {exc}")
     job=uuid.uuid4().hex
-    state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
+    from .artifacts import put_artifact
+    source_uri=put_artifact(str(p),f"uploads/{job}/source.csv")
+    future_uri=put_artifact(str(future_path),f"uploads/{job}/future-covariates.csv") if future_path else None
+    state={"job_id":job,"file_path":source_uri,"timestamp_col":timestamp_col,"target":target,
            "regressors":regressors,"models":models,"frequency":frequency,"horizon":horizon,
-           "future_covariates_path":str(future_path) if future_path else None,
+           "future_covariates_path":future_uri,
            "status":"queued","approval_notes":[]}
+    from .experiment_store import upsert_experiment
+    upsert_experiment(job,str(p),"queued",{"workflow_state":state,"target":target,"models":models})
     start_workflow(state)
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
-@app.get("/jobs/{job}",response_class=HTMLResponse)
+@app.get("/jobs/{job}",response_class=HTMLResponse,dependencies=[Depends(require_roles("forecaster","reviewer","admin"))])
 def job_page(request:Request,job:str):
     try:
         snap=workflow_snapshot(job)
@@ -97,8 +106,10 @@ def job_page(request:Request,job:str):
         pending=None
         snap={"next":[]}
     chart_html=None; shap_html=None
-    if state.get("model_results") and state.get("prepared_path"):
-        chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
+    if state.get("model_results") and (state.get("prepared_path") or state.get("prepared_artifact")):
+        from .artifacts import materialize_artifact
+        prepared_path=materialize_artifact(state.get("prepared_artifact") or state["prepared_path"])
+        chart_html=forecast_chart(prepared_path,state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
         shap_html=explainability_chart(state["model_results"],state.get("approved_model") or state.get("champion"))
     exp=get_experiment(job)
     default_progress=100 if state.get("status") in ("completed","rejected") else 90 if state.get("model_results") else 45 if state.get("prepared_path") else 20 if state.get("profile") else 5
@@ -107,7 +118,7 @@ def job_page(request:Request,job:str):
     return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
         "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"],"progress":progress,"message":message})
 
-@app.post("/jobs/{job}/approve")
+@app.post("/jobs/{job}/approve",dependencies=[Depends(require_roles("reviewer","admin"))])
 def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str=Form("")):
     if decision not in ("approve","reject"): raise HTTPException(400,"Invalid decision.")
     try:
@@ -122,16 +133,35 @@ def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str
     except Exception as exc: raise HTTPException(500,str(exc))
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
-@app.get("/history",response_class=HTMLResponse)
+@app.get("/history",response_class=HTMLResponse,dependencies=[Depends(require_roles("reviewer","admin"))])
 def history(request:Request):
     return templates.TemplateResponse("history.html",{"request":request,"experiments":list_experiments(100)})
 
-@app.get("/jobs/{job}/forecast.csv")
+@app.get("/jobs/{job}/forecast.csv",dependencies=[Depends(require_roles("forecaster","reviewer","admin"))])
 def download_forecast(job:str):
     exp=get_experiment(job)
     if not exp: raise HTTPException(404,"Experiment not found.")
     if exp["status"]!="completed": raise HTTPException(409,"Forecast has not been approved.")
     state=workflow_snapshot(job)["values"]
-    df=forecast_csv(state["prepared_path"],state["target"],state["model_results"],state["approved_model"])
+    from .artifacts import materialize_artifact
+    prepared_path=materialize_artifact(state.get("prepared_artifact") or state["prepared_path"])
+    df=forecast_csv(prepared_path,state["target"],state["model_results"],state["approved_model"])
     return StreamingResponse(iter([df.to_csv(index=False)]),media_type="text/csv",
                              headers={"Content-Disposition":f'attachment; filename="{job}_forecast.csv"'})
+
+@app.post("/jobs/{job}/cancel",dependencies=[Depends(require_roles("admin"))])
+def cancel_job(job:str):
+    if not request_cancel(job): raise HTTPException(404,"Job not found")
+    return {"job_id":job,"status":"cancelling","message":"Cancellation is cooperative at safe workflow boundaries."}
+
+@app.post("/jobs/{job}/retry",dependencies=[Depends(require_roles("admin"))])
+def retry_job(job:str):
+    exp=get_experiment(job)
+    if not exp: raise HTTPException(404,"Job not found")
+    state=exp.get("payload",{}).get("workflow_state")
+    if not state: raise HTTPException(409,"Retry requires persisted workflow input.")
+    from .queue import celery_app
+    task=celery_app.send_task("app.tasks.run_initial",args=[state],task_id=f"{job}-retry-{uuid.uuid4().hex[:8]}")
+    mark_task(job,"queued",{"celery_task_id":task.id,"retry_requested":True})
+    return {"job_id":job,"status":"queued","task_id":task.id}
+

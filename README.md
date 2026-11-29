@@ -55,3 +55,22 @@ This branch needs dependency and model smoke tests in your target environment be
 - PostgreSQL checkpoint integration test plus opt-in CUDA/model-checkpoint smoke tests and GitHub Actions workflow (`.github/workflows/integration.yml`).
 
 See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can run on GitHub-hosted runners. GPU/model tests require a configured self-hosted runner with CUDA, model packages and downloaded checkpoints; they have not been executed in this environment.
+
+
+## Production platform branch
+
+The `production-platform` branch replaces the local thread pool with a Redis-backed Celery queue and independent workers, while PostgreSQL stores durable LangGraph checkpoints and experiment/job state. It adds JWT role checks, cooperative cancellation, bounded retries, model configuration hashes, S3-compatible artifact persistence, temporal leakage tests, walk-forward validation and a Prometheus endpoint.
+
+### Run the stack
+
+```bash
+cp .env.example .env
+# Replace sample passwords/secrets and configure an S3-compatible ARTIFACT_BUCKET.
+docker compose up --build -d
+```
+
+See [production readiness and release gates](docs/PRODUCTION_READINESS.md).
+
+### UX walkthrough video
+
+A GitHub Actions workflow renders and commits a short playable MP4 walkthrough to [docs/forecasting-platform-demo.mp4](docs/forecasting-platform-demo.mp4) after this branch is merged to `main`. It covers upload/configuration, approvals, durable execution, model comparison, forecast visualization and operations. The generated video is illustrative UX; it is not a recording of a live production deployment.

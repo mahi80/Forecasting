@@ -17,14 +17,15 @@ def _engine():
 
 def upsert_experiment(job_id,file_path,status,payload):
     eng=_engine()
-    with eng.begin() as c:
-        exists=c.execute(text("SELECT job_id FROM forecast_experiments WHERE job_id=:id"),{"id":job_id}).first()
+    with eng.begin() as conn:
+        exists=conn.execute(text("SELECT payload FROM forecast_experiments WHERE job_id=:id"),{"id":job_id}).first()
         if exists:
-            c.execute(text("UPDATE forecast_experiments SET file_path=:p,status=:s,payload=:v,updated_at=CURRENT_TIMESTAMP WHERE job_id=:id"),
-                      {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload,default=str)})
+            merged=json.loads(exists[0]); merged.update(payload or {})
+            conn.execute(text("UPDATE forecast_experiments SET file_path=:p,status=:s,payload=:v,updated_at=CURRENT_TIMESTAMP WHERE job_id=:id"),
+                         {"id":job_id,"p":file_path,"s":status,"v":json.dumps(merged,default=str)})
         else:
-            c.execute(text("INSERT INTO forecast_experiments(job_id,file_path,status,payload) VALUES(:id,:p,:s,:v)"),
-                      {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload,default=str)})
+            conn.execute(text("INSERT INTO forecast_experiments(job_id,file_path,status,payload) VALUES(:id,:p,:s,:v)"),
+                         {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload or {},default=str)})
 
 def get_experiment(job_id):
     eng=_engine()
@@ -41,3 +42,24 @@ def list_experiments(limit=50):
         for row in rows:
             d=dict(row); d["payload"]=json.loads(d["payload"]); out.append(d)
         return out
+
+def mark_task(job_id,status,extra=None):
+    row=get_experiment(job_id)
+    payload=(row or {}).get("payload",{})
+    payload.update(extra or {})
+    payload["status"]=status
+    upsert_experiment(job_id,(row or {}).get("file_path",""),status,payload)
+
+def is_cancel_requested(job_id):
+    row=get_experiment(job_id)
+    return bool((row or {}).get("payload",{}).get("cancel_requested"))
+
+def request_cancel(job_id):
+    row=get_experiment(job_id)
+    if not row: return False
+    payload=row.get("payload",{})
+    payload["cancel_requested"]=True
+    from datetime import datetime,timezone
+    payload["cancel_requested_at"]=datetime.now(timezone.utc).isoformat()
+    upsert_experiment(job_id,row.get("file_path",""),"cancelling",payload)
+    return True
