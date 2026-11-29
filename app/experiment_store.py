@@ -1,5 +1,6 @@
 """Persistent experiment/job store. PostgreSQL is required in production; SQLite is local development only."""
 import json,os
+from pathlib import Path
 from functools import lru_cache
 from sqlalchemy import create_engine,text
 
@@ -7,7 +8,12 @@ from sqlalchemy import create_engine,text
 def _engine_for(url):
     if url.startswith("postgres://"): url=url.replace("postgres://","postgresql+psycopg://",1)
     elif url.startswith("postgresql://"): url=url.replace("postgresql://","postgresql+psycopg://",1)
-    eng=create_engine(url,pool_pre_ping=True,pool_size=5,max_overflow=10)
+    if url.startswith("sqlite:///"):
+        db_path=Path(url.replace("sqlite:///","",1))
+        db_path.parent.mkdir(parents=True,exist_ok=True)
+        eng=create_engine(url,connect_args={"check_same_thread":False},pool_pre_ping=True)
+    else:
+        eng=create_engine(url,pool_pre_ping=True,pool_size=5,max_overflow=10)
     with eng.begin() as c:
         c.execute(text("""CREATE TABLE IF NOT EXISTS forecast_experiments (
             job_id VARCHAR(64) PRIMARY KEY, file_path TEXT, status VARCHAR(32),
