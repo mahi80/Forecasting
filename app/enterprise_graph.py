@@ -23,6 +23,7 @@ class ForecastState(TypedDict, total=False):
     profile: dict[str, Any]
     diagnostics: dict[str, Any]
     prepared_path: str
+    prepared_artifact: str
     model_results: list[dict[str, Any]]
     champion: str | None
     approved_model: str | None
@@ -60,17 +61,22 @@ def _review_champion(state: ForecastState):
 
 def _profile(state: ForecastState):
     from .experiment_store import is_cancel_requested
+    from .artifacts import materialize_artifact
     if is_cancel_requested(state["job_id"]): return {"status":"cancelled"}
-    profile, diagnostics = profile_and_diagnose(state["file_path"], state["timestamp_col"],
+    source_path=materialize_artifact(state["file_path"])
+    profile, diagnostics = profile_and_diagnose(source_path, state["timestamp_col"],
                                                 [state["target"]] + state.get("regressors", []))
     return {"profile":profile,"diagnostics":diagnostics,"status":"awaiting_approval"}
 
 def _preprocess(state: ForecastState):
     from .experiment_store import is_cancel_requested
+    from .artifacts import materialize_artifact, put_artifact
     if is_cancel_requested(state["job_id"]): return {"status":"cancelled"}
-    path = preprocess_dataset(state["file_path"], state["timestamp_col"], state["target"],
+    source_path=materialize_artifact(state["file_path"])
+    path = preprocess_dataset(source_path, state["timestamp_col"], state["target"],
                               state.get("regressors", []), state.get("frequency","D"))
-    return {"prepared_path":path,"status":"awaiting_approval"}
+    prepared_uri=put_artifact(path,f"experiments/{state['job_id']}/prepared.csv")
+    return {"prepared_path":path,"prepared_artifact":prepared_uri,"status":"awaiting_approval"}
 
 def _train(state: ForecastState):
     from .experiment_store import is_cancel_requested
@@ -82,10 +88,12 @@ def _train(state: ForecastState):
                           {"target":state.get("target"),"stage":"training","progress":progress,
                            "message":f"Completed {done}/{total} models; last: {model_name}",
                            "models_completed":done,"models_total":total})
+    from .artifacts import materialize_artifact
+    future_path=materialize_artifact(state["future_covariates_path"]) if state.get("future_covariates_path") else None
     results = run_benchmarks(state["prepared_path"], state["target"], state.get("regressors", []),
                              state.get("models", []), int(state["horizon"]), state.get("frequency","D"),
                              progress_callback=report,
-                             future_covariates_path=state.get("future_covariates_path"))
+                             future_covariates_path=future_path)
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
         errors = "; ".join([str(r.get("model")) + ": " + str(r.get("error", "no forecast")) for r in results])
@@ -108,9 +116,9 @@ def _persist(state: ForecastState):
     artifact_path.parent.mkdir(parents=True,exist_ok=True)
     artifact_path.write_text(json.dumps(results,default=str))
     artifact_uri=put_artifact(str(artifact_path),f"experiments/{state['job_id']}/model-results.json")
-    source_uri=put_artifact(state["file_path"],f"experiments/{state['job_id']}/source.csv")
-    prepared_uri=put_artifact(state["prepared_path"],f"experiments/{state['job_id']}/prepared.csv")
-    future_uri=put_artifact(state["future_covariates_path"],f"experiments/{state['job_id']}/future-covariates.csv") if state.get("future_covariates_path") else None
+    source_uri=state["file_path"] if state["file_path"].startswith("s3://") else put_artifact(state["file_path"],f"experiments/{state['job_id']}/source.csv")
+    prepared_uri=state.get("prepared_artifact") or put_artifact(state["prepared_path"],f"experiments/{state['job_id']}/prepared.csv")
+    future_uri=state["future_covariates_path"] if state.get("future_covariates_path","").startswith("s3://") else (put_artifact(state["future_covariates_path"],f"experiments/{state['job_id']}/future-covariates.csv") if state.get("future_covariates_path") else None)
     payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target","future_covariates_path"]}
     payload["model_results_artifact"]=artifact_uri
     payload["source_artifact"]=source_uri
