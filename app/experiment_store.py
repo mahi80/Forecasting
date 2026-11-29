@@ -5,7 +5,8 @@ from sqlalchemy.engine import make_url
 
 def _engine():
     url=os.getenv("EXPERIMENT_DATABASE_URL","sqlite:///./data/experiments.db")
-    if url.startswith("postgres://"): url=url.replace("postgres://","postgresql://",1)
+    if url.startswith("postgres://"): url=url.replace("postgres://","postgresql+psycopg://",1)
+    elif url.startswith("postgresql://"): url=url.replace("postgresql://","postgresql+psycopg://",1)
     eng=create_engine(url,pool_pre_ping=True)
     with eng.begin() as c:
         c.execute(text("""CREATE TABLE IF NOT EXISTS forecast_experiments (
