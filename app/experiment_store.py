@@ -17,14 +17,15 @@ def _engine():
 
 def upsert_experiment(job_id,file_path,status,payload):
     eng=_engine()
-    with eng.begin() as c:
-        exists=c.execute(text("SELECT job_id FROM forecast_experiments WHERE job_id=:id"),{"id":job_id}).first()
+    with eng.begin() as conn:
+        exists=conn.execute(text("SELECT payload FROM forecast_experiments WHERE job_id=:id"),{"id":job_id}).first()
         if exists:
-            c.execute(text("UPDATE forecast_experiments SET file_path=:p,status=:s,payload=:v,updated_at=CURRENT_TIMESTAMP WHERE job_id=:id"),
-                      {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload,default=str)})
+            merged=json.loads(exists[0]); merged.update(payload or {})
+            conn.execute(text("UPDATE forecast_experiments SET file_path=:p,status=:s,payload=:v,updated_at=CURRENT_TIMESTAMP WHERE job_id=:id"),
+                         {"id":job_id,"p":file_path,"s":status,"v":json.dumps(merged,default=str)})
         else:
-            c.execute(text("INSERT INTO forecast_experiments(job_id,file_path,status,payload) VALUES(:id,:p,:s,:v)"),
-                      {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload,default=str)})
+            conn.execute(text("INSERT INTO forecast_experiments(job_id,file_path,status,payload) VALUES(:id,:p,:s,:v)"),
+                         {"id":job_id,"p":file_path,"s":status,"v":json.dumps(payload or {},default=str)})
 
 def get_experiment(job_id):
     eng=_engine()
