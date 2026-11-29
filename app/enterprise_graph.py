@@ -135,6 +135,7 @@ def _run_initial(state: ForecastState):
         _sync_status(job)
     except Exception as exc:
         upsert_experiment(job,state.get("file_path",""),"failed",{"error":f"{type(exc).__name__}: {exc}"})
+        raise
 
 def _run_resume(job_id: str, answer: dict):
     config={"configurable":{"thread_id":job_id}}
@@ -145,6 +146,7 @@ def _run_resume(job_id: str, answer: dict):
         _sync_status(job_id)
     except Exception as exc:
         upsert_experiment(job_id,"","failed",{"error":f"{type(exc).__name__}: {exc}"})
+        raise
 
 def _sync_status(job_id):
     config={"configurable":{"thread_id":job_id}}
