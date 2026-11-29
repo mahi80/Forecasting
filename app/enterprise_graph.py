@@ -103,14 +103,20 @@ def _train(state: ForecastState):
     return {"model_results":results,"champion":champion,"status":"awaiting_approval"}
 
 def _persist(state: ForecastState):
-    import os, json
+    import os, json, hashlib, importlib.metadata
     from .artifacts import put_artifact
     from .model_registry import model_version
+    prepared_bytes=Path(state["prepared_path"]).read_bytes()
+    data_fingerprint=hashlib.sha256(prepared_bytes).hexdigest()
     results=state.get("model_results",[])
     for result in results:
         result["registry"]=model_version(result.get("model","unknown"),
             {"horizon":state.get("horizon"),"frequency":state.get("frequency"),
-             "target":state.get("target"),"regressors":state.get("regressors",[])},
+             "target":state.get("target"),"regressors":state.get("regressors",[]),
+             "checkpoint":os.getenv({"chronos2":"CHRONOS2_CHECKPOINT","timesfm3":"TIMESFM3_CHECKPOINT","moirai2":"MOIRAI_CHECKPOINT"}.get(result.get("model"),""),""),
+             "data_fingerprint":data_fingerprint,
+             "package_versions":{pkg:(importlib.metadata.version(pkg) if importlib.util.find_spec(pkg.replace("-","_")) else None)
+                                 for pkg in ["chronos-forecasting","timesfm","uni2ts"]}},
             os.getenv("GIT_COMMIT_SHA"))
     artifact_path=Path("data/experiments")/f"{state['job_id']}_results.json"
     artifact_path.parent.mkdir(parents=True,exist_ok=True)
@@ -125,6 +131,7 @@ def _persist(state: ForecastState):
     payload["prepared_artifact"]=prepared_uri
     payload["future_covariates_artifact"]=future_uri
     payload["model_registry"]=[r.get("registry") for r in results]
+    payload["data_fingerprint"]=data_fingerprint
     upsert_experiment(state["job_id"], state.get("file_path",""), "completed", payload)
     return {"status":"completed","model_results_artifact":artifact_uri}
 
