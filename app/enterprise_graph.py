@@ -219,8 +219,9 @@ def cancel_workflow(job_id: str):
     if not row: raise KeyError(job_id)
     if row.get("status") in ("completed","rejected","cancelled"):
         raise ValueError("A terminal job cannot be cancelled.")
-    upsert_experiment(job_id,row.get("file_path",""),"cancel_requested",{**row.get("payload",{}),"message":"Cancellation requested"})
-    celery_app.control.revoke(f"forecast-{job_id}",terminate=True,signal="SIGTERM")
+    status="cancelled" if row.get("status")=="queued" else "cancel_requested"
+    upsert_experiment(job_id,row.get("file_path",""),status,{**row.get("payload",{}),"message":"Cancellation requested"})
+    celery_app.control.revoke(f"forecast-{job_id}",terminate=False)
     return True
 
 def workflow_snapshot(job_id: str):
