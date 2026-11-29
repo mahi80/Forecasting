@@ -118,7 +118,7 @@ def _persist(state: ForecastState):
     artifact_uri=put_artifact(str(artifact_path),f"experiments/{state['job_id']}/model-results.json")
     source_uri=state["file_path"] if state["file_path"].startswith("s3://") else put_artifact(state["file_path"],f"experiments/{state['job_id']}/source.csv")
     prepared_uri=state.get("prepared_artifact") or put_artifact(state["prepared_path"],f"experiments/{state['job_id']}/prepared.csv")
-    future_uri=state["future_covariates_path"] if state.get("future_covariates_path","").startswith("s3://") else (put_artifact(state["future_covariates_path"],f"experiments/{state['job_id']}/future-covariates.csv") if state.get("future_covariates_path") else None)
+    future_uri=(state["future_covariates_path"] if state.get("future_covariates_path") and state["future_covariates_path"].startswith("s3://") else (put_artifact(state["future_covariates_path"],f"experiments/{state['job_id']}/future-covariates.csv") if state.get("future_covariates_path") else None))
     payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target","future_covariates_path"]}
     payload["model_results_artifact"]=artifact_uri
     payload["source_artifact"]=source_uri
