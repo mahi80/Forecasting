@@ -5,6 +5,7 @@ This branch layers operational controls onto the forecasting workbench. It is a 
 ## Architecture
 
 - FastAPI/HTMX web tier: CSV upload, configuration, review/approval, forecast visualizations and experiment history.
+- Forecast adapters: tree ensembles, SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT. Mamba and generic Transformer checkpoints are loaded through the documented custom-adapter callable contract because their time-series APIs and covariate layouts are checkpoint-specific.
 - Celery workers + Redis: durable asynchronous queue, late acknowledgement, worker-loss redelivery, prefetch=1 and bounded exponential retries.
 - LangGraph + PostgreSQL: durable graph checkpoints and resumable human approvals on stable `thread_id` values.
 - SQLAlchemy experiment store: durable job status and metadata. Set `EXPERIMENT_DATABASE_URL` to PostgreSQL in production.
@@ -30,13 +31,13 @@ Cancellation writes a persistent cancellation state and revokes a queued task. R
 
 ## Leakage-safe validation
 
-Tree model features use lagged target values and shifted rolling statistics. The test suite asserts that perturbing a future target does not alter earlier feature rows. The model runner now reports expanding-window walk-forward metrics in addition to the chronological holdout. The multi-step backtest semantics are rolling one-step-ahead with observed updates at each origin; for true fixed-origin multi-step business evaluation, configure a dedicated horizon-wise backtest and do not use actual future targets as lag inputs.
+Tree model features use lagged target values and shifted rolling statistics. The model selector also includes SARIMAX and Prophet with optional known-future exogenous covariates. MOMENT is target-only in this adapter; Moirai 2.0 is univariate. The test suite asserts that perturbing a future target does not alter earlier feature rows. The model runner now reports expanding-window walk-forward metrics in addition to the chronological holdout. The multi-step backtest semantics are rolling one-step-ahead with observed updates at each origin; for true fixed-origin multi-step business evaluation, configure a dedicated horizon-wise backtest and do not use actual future targets as lag inputs.
 
 Foundation model adapters use expanding-window rolling origins and residual interval calibration. Empirical residual offsets are not a formal coverage guarantee. Review per-horizon coverage, seasonality/regime drift and business-specific asymmetric loss; use conformal calibration where appropriate. ADF/KPSS outputs are diagnostics only; tree models do not require stationary inputs.
 
 ## Model and artifact versioning
 
-Every result stores model name, configured version, checkpoint identifier, Python/package versions, Git commit and inference configuration. Set `MODEL_VERSION` and `GIT_COMMIT` in deployment. Use immutable model/checkpoint identifiers and never silently update a model alias in a reproducible production experiment. Source data, prepared data and forecast results are stored with SHA-256 manifests. For production, set an S3-compatible `ARTIFACT_BUCKET`, IAM workload identity and bucket encryption/versioning/retention; local artifact storage is disabled when `ENVIRONMENT=production`.
+Every result stores model name, configured version, checkpoint identifier, Python/package versions, Git commit and inference configuration. Set `MODEL_VERSION` and `GIT_COMMIT` in deployment. MOMENT uses `MOMENT_CHECKPOINT`; Mamba/Transformer plugins are configured by JSON `FORECAST_CUSTOM_ADAPTERS`, mapping `mamba` and/or `transformer` to `python.module:function` callables. Each callable receives `(frame, target, xcols, horizon, future_covariates=...)` and must return a numeric `forecast` plus optional `lower`/`upper` arrays. Use immutable model/checkpoint identifiers and never silently update a model alias in a reproducible production experiment. Source data, prepared data and forecast results are stored with SHA-256 manifests. For production, set an S3-compatible `ARTIFACT_BUCKET`, IAM workload identity and bucket encryption/versioning/retention; local artifact storage is disabled when `ENVIRONMENT=production`.
 
 ## Deploy locally
 
@@ -52,6 +53,7 @@ Open http://localhost:8000. Compose starts PostgreSQL, Redis, the API and a Cele
 
 ```bash
 pip install -r requirements-enterprise.txt pytest
+# For MOMENT, install the optional momentfm extra; for Mamba/Transformer install the exact checkpoint-compatible runtime.
 pytest -q tests/test_data_leakage_walkforward.py tests/test_queue_config.py tests/test_enterprise_graph.py
 ```
 
