@@ -99,6 +99,8 @@ def _train(state: ForecastState):
                              progress_callback=report,
                              future_covariates_path=state.get("future_covariates_path"))
     for result in results:
+        if result.get("walk_forward"):
+            result.update({k:result["walk_forward"][k] for k in ("mae","rmse","mape")})
         result["provenance"]=model_manifest(result.get("model","unknown"),{"horizon":state["horizon"],"frequency":state.get("frequency")})
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
