@@ -159,7 +159,7 @@ def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
     # TimesFM-3 returns nine deciles; take 10th and 90th.
     return {"forecast":forecast,"lower":q[:,0].astype(float).tolist(),"upper":q[:,-1].astype(float).tolist(),
             "median":q[:,4].astype(float).tolist(),"interval_method":"TimesFM-3 native quantiles",
-            "covariate_assumption":"All selected X variables are passed as past-only covariate channels."}
+            "covariate_assumption":"Selected X channels are passed as past-only covariates and, when uploaded, concatenated with known-future values as past_future_covariates."}
 
 def _moirai2(frame,target,horizon):
     # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
