@@ -1,5 +1,13 @@
 # Multivariate Forecasting Workbench
 
+<p align="center">
+  <a href="docs/assets/forecasting-workbench-demo.mp4">
+    <img src="docs/assets/forecasting-workbench-preview.gif" alt="Forecasting Workbench walkthrough preview" width="100%">
+  </a>
+  <br>
+  <a href="docs/assets/forecasting-workbench-demo.mp4"><b>▶ Watch the 90-second narrated walkthrough (MP4 with voiceover)</b></a>
+</p>
+
 A FastAPI + HTMX starter for guided multivariate time-series experiments. Upload a CSV, choose a timestamp, target and independent variables, inspect stationarity diagnostics, and approve workflow stages in the browser.
 
 ## Run locally
@@ -60,11 +68,3 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 ## Production hardening
 
 The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
-
-## Product walkthrough video
-
-A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
-
-<video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
-
-[Open or play the forecasting workbench MP4](https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4).

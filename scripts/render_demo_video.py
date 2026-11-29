@@ -1,8 +1,28 @@
+"""Render the narrated UX walkthrough MP4 and the README preview GIF.
+
+Narration uses Kokoro (kokoro-onnx). Point KOKORO_MODEL / KOKORO_VOICES at
+kokoro-v1.0.onnx and voices-v1.0.bin from
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+"""
 from PIL import Image,ImageDraw,ImageFont
-import os,subprocess
-W,H=1280,720; FPS=15; HOLD=2.2
-OUT="docs/assets"; FRAMES="/tmp/forecast-demo-frames"
+import os,subprocess,shutil,math
+import numpy as np
+import soundfile as sf
+from kokoro_onnx import Kokoro
+W,H=1280,720; FPS=15; PAD=0.9; FADE=5
+OUT="docs/assets"; FRAMES="/tmp/forecast-demo-frames"; AUDIO="/tmp/forecast-demo-narration.wav"
+VOICE=os.environ.get("KOKORO_VOICE","af_heart")
+MODEL=os.environ.get("KOKORO_MODEL","models/kokoro-v1.0.onnx"); VOICES=os.environ.get("KOKORO_VOICES","models/voices-v1.0.bin")
+shutil.rmtree(FRAMES,ignore_errors=True)
 os.makedirs(OUT,exist_ok=True); os.makedirs(FRAMES,exist_ok=True)
+NARRATION=[
+ "Welcome to the Forecasting Workbench. Start by uploading your historical time series. Pick the timestamp, the target you want to forecast, and drivers such as price, promotions or temperature. You can also add known future values for those drivers.",
+ "Next, configure the experiment. Choose a forecast horizon and the candidate models, from gradient boosting to foundation models like Chronos 2, Times F M and Moirai. Validation always uses chronological, walk-forward splits, so there is no data leakage.",
+ "The workflow runs as a LangGraph pipeline with human review gates. It pauses for your approval after diagnostics, before training, and before a champion model is chosen. Every step is checkpointed in Postgres, so runs resume safely.",
+ "Then explore the results. The interactive chart shows observed history, the future forecast, and a calibrated prediction interval, alongside error metrics like M A E and R M S E.",
+ "It is built for production: single sign-on with role-based approvals, a durable Celery and Redis job queue with retries, versioned model artifacts in S3 compatible storage, and Prometheus monitoring.",
+ "From raw data to governed forecasts, with a human in control at every critical decision. Find the project on GitHub, at mahi80, slash, Forecasting.",
+]
 font="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"; bold="/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 def F(n,b=False): return ImageFont.truetype(bold if b else font,n)
 BG="#0b1220"; PANEL="#111d30"; P2="#17263d"; TXT="#eef4ff"; MUT="#9db0ca"; BLUE="#4ea1ff"; GREEN="#34d399"; ORANGE="#fbbf24"; GRID="#263850"
@@ -38,7 +58,7 @@ def scene3():
  im,d=make("Human-in-the-loop workflow","LangGraph pauses at explicit review gates. PostgreSQL stores checkpoints for safe resume.",3); box(d,(60,245,1220,620),PANEL)
  stages=[("Profile data",GREEN),("Review diagnostics",ORANGE),("Preprocess",GREEN),("Review training",ORANGE),("Train models",BLUE),("Approve champion",ORANGE)]
  for i,(s,col) in enumerate(stages):
-  x=90+i*185; box(d,(x,335,x+150,425),P2,col); text(d,(x+14,357),f"{i+1:02d}",14,col,True); text(d,(x+14,387),s,14,TXT,True)
+  x=90+i*185; box(d,(x,335,x+150,425),P2,col); text(d,(x+14,357),f"{i+1:02d}",14,col,True); text(d,(x+12,387),s,12,TXT,True)
   if i<5: text(d,(x+155,368),"→",24,MUT,True)
  box(d,(95,475,1185,570),"#172b27",GREEN); text(d,(125,495),"APPROVAL REQUIRED",16,GREEN,True); text(d,(125,525),"Review diagnostics, add notes, then Approve & Resume or Reject.",18,TXT)
  return im
@@ -76,15 +96,27 @@ def scene6():
  text(d,(160,500),"github.com/mahi80/Forecasting",21,MUT,True)
  return im
 scenes=[scene1,scene2,scene3,scene4,scene5,scene6]
-frames=[]; count=int(FPS*HOLD)
-for idx,fn in enumerate(scenes):
- im=fn()
+tts=Kokoro(MODEL,VOICES)
+nframe=0; tracks=[]; sr=24000
+for fn,line in zip(scenes,NARRATION):
+ speech,sr=tts.create(line,voice=VOICE,speed=1.0,lang="en-us")
+ # Each scene lasts exactly as long as its narration plus a short pause, so audio and slides stay in sync.
+ count=math.ceil((len(speech)/sr+PAD)*FPS)
+ clip=np.zeros(int(round(count/FPS*sr)),dtype=np.float32)
+ lead=int(0.25*sr); clip[lead:lead+len(speech)]=speech[:len(clip)-lead]
+ tracks.append(clip)
+ im=fn(); black=Image.new("RGB",(W,H),BG)
  for k in range(count):
-  if k<5:
-   from PIL import Image as I
-   im2=I.new("RGB",(W,H),BG); im2=I.blend(im2,im,k/4)
-  else: im2=im
-  im2.save(f"{FRAMES}/{len(frames):04d}.jpg",quality=86)
-  frames.append(1)
-subprocess.run(["ffmpeg","-y","-framerate",str(FPS),"-i",f"{FRAMES}/%04d.jpg","-c:v","libx264","-preset","medium","-crf","27","-pix_fmt","yuv420p","-movflags","+faststart","-an",f"{OUT}/forecasting-workbench-demo.mp4"],check=True)
-print(f"Rendered {OUT}/forecasting-workbench-demo.mp4")
+  frame=Image.blend(black,im,k/(FADE-1)) if k<FADE else im
+  frame.save(f"{FRAMES}/{nframe:04d}.jpg",quality=86); nframe+=1
+sf.write(AUDIO,np.concatenate(tracks),sr)
+mp4=f"{OUT}/forecasting-workbench-demo.mp4"
+subprocess.run(["ffmpeg","-y","-loglevel","error","-framerate",str(FPS),"-i",f"{FRAMES}/%04d.jpg","-i",AUDIO,
+ "-c:v","libx264","-preset","veryfast","-crf","27","-pix_fmt","yuv420p",
+ "-c:a","aac","-b:a","128k","-af","loudnorm=I=-16:TP=-1.5","-shortest","-movflags","+faststart",mp4],check=True)
+# Silent animated preview for the top of the README (GitHub cannot embed repo-hosted videos).
+gif=f"{OUT}/forecasting-workbench-preview.gif"
+subprocess.run(["ffmpeg","-y","-loglevel","error","-i",mp4,"-vf",
+ "setpts=PTS/3,fps=5,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer:bayer_scale=4",
+ "-loop","0",gif],check=True)
+print(f"Rendered {mp4} ({nframe/FPS:.1f}s, narrated) and {gif}")
