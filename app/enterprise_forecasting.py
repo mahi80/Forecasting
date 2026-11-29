@@ -243,6 +243,7 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result=_timesfm3(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None})
                 result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
@@ -250,6 +251,7 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result=_moirai2(frame,target,horizon)
                 result.update({"mae":None,"rmse":None,"mape":None})
                 result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Moirai-2 native quantiles calibrated using expanding-window rolling-origin residuals"
