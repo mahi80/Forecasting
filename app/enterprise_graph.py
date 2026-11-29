@@ -59,17 +59,24 @@ def _review_champion(state: ForecastState):
     return {"status":"completed","approved_model":selected,"approval_notes":notes}
 
 def _profile(state: ForecastState):
+    from .experiment_store import is_cancel_requested
+    if is_cancel_requested(state["job_id"]): return {"status":"cancelled"}
     profile, diagnostics = profile_and_diagnose(state["file_path"], state["timestamp_col"],
                                                 [state["target"]] + state.get("regressors", []))
     return {"profile":profile,"diagnostics":diagnostics,"status":"awaiting_approval"}
 
 def _preprocess(state: ForecastState):
+    from .experiment_store import is_cancel_requested
+    if is_cancel_requested(state["job_id"]): return {"status":"cancelled"}
     path = preprocess_dataset(state["file_path"], state["timestamp_col"], state["target"],
                               state.get("regressors", []), state.get("frequency","D"))
     return {"prepared_path":path,"status":"awaiting_approval"}
 
 def _train(state: ForecastState):
+    from .experiment_store import is_cancel_requested
+    if is_cancel_requested(state["job_id"]): return {"status":"cancelled"}
     def report(done, total, model_name):
+        if is_cancel_requested(state["job_id"]): raise RuntimeError("Forecast job cancellation requested")
         progress = 52 + int(35 * done / max(total, 1))
         upsert_experiment(state["job_id"], state.get("file_path",""), "running",
                           {"target":state.get("target"),"stage":"training","progress":progress,
@@ -113,7 +120,13 @@ def _rejected(state: ForecastState):
     return {"status":"rejected"}
 
 def _route(state: ForecastState):
+    if state.get("status")=="cancelled": return "cancel"
     return "continue" if state.get("status") != "rejected" else "stop"
+
+def _mark_cancelled(state: ForecastState):
+    upsert_experiment(state["job_id"],state.get("file_path",""),"cancelled",
+                      {"message":"Job cancelled at a safe workflow boundary","approval_notes":state.get("approval_notes",[])})
+    return {"status":"cancelled"}
 
 def build_forecast_graph(checkpointer):
     g=StateGraph(ForecastState)
@@ -125,14 +138,15 @@ def build_forecast_graph(checkpointer):
     g.add_node("review_champion",_review_champion)
     g.add_node("persist",_persist)
     g.add_node("rejected",_rejected)
+    g.add_node("cancelled",_mark_cancelled)
     g.add_edge(START,"profile")
-    g.add_edge("profile","review_data")
-    g.add_conditional_edges("review_data",_route,{"continue":"preprocess","stop":"rejected"})
-    g.add_edge("preprocess","review_training")
-    g.add_conditional_edges("review_training",_route,{"continue":"train","stop":"rejected"})
-    g.add_edge("train","review_champion")
-    g.add_conditional_edges("review_champion",_route,{"continue":"persist","stop":"rejected"})
-    g.add_edge("persist",END); g.add_edge("rejected",END)
+    g.add_conditional_edges("profile",_route,{"continue":"review_data","stop":"rejected","cancel":"cancelled"})
+    g.add_conditional_edges("review_data",_route,{"continue":"preprocess","stop":"rejected","cancel":"cancelled"})
+    g.add_conditional_edges("preprocess",_route,{"continue":"review_training","stop":"rejected","cancel":"cancelled"})
+    g.add_conditional_edges("review_training",_route,{"continue":"train","stop":"rejected","cancel":"cancelled"})
+    g.add_conditional_edges("train",_route,{"continue":"review_champion","stop":"rejected","cancel":"cancelled"})
+    g.add_conditional_edges("review_champion",_route,{"continue":"persist","stop":"rejected","cancel":"cancelled"})
+    g.add_edge("persist",END); g.add_edge("rejected",END); g.add_edge("cancelled",END)
     return g.compile(checkpointer=checkpointer)
 
 def _db_url():
