@@ -1,10 +1,16 @@
 """Experiment history store. Use PostgreSQL URL in production; SQLite is for local development."""
 import json, os
+from functools import lru_cache
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
+@lru_cache(maxsize=1)
 def _engine():
-    url=os.getenv("EXPERIMENT_DATABASE_URL","sqlite:///./data/experiments.db")
+    url=os.getenv("EXPERIMENT_DATABASE_URL")
+    if not url:
+        if os.getenv("ENVIRONMENT","development")=="production":
+            raise RuntimeError("EXPERIMENT_DATABASE_URL is required in production; SQLite fallback is disabled")
+        url="sqlite:///./data/experiments.db"
     if url.startswith("postgres://"): url=url.replace("postgres://","postgresql+psycopg://",1)
     elif url.startswith("postgresql://"): url=url.replace("postgresql://","postgresql+psycopg://",1)
     eng=create_engine(url,pool_pre_ping=True)
