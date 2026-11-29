@@ -274,7 +274,7 @@ def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapte
     """Expanding-window validation and empirical residual calibration."""
     if adapter is None:
         adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
-                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"sarimax":_sarimax,"prophet":_prophet}[model_name]
+                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"moment":_moment,"mamba":lambda f,t,x,h,**kw:_custom_adapter("mamba",f,t,x,h,**kw),"transformer":lambda f,t,x,h,**kw:_custom_adapter("transformer",f,t,x,h,**kw),"sarimax":_sarimax,"prophet":_prophet}[model_name]
     n=len(frame)
     count=min(int(folds),max(1,(n-30)//max(1,horizon)))
     origins=[n-horizon*(count-i) for i in range(count)]
@@ -340,6 +340,19 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
+            elif name=="moment":
+                result=_moment(frame,target,xcols,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+            elif name in {"mamba","transformer"}:
+                adapter=lambda f,t,x,h,**kw:_custom_adapter(name,f,t,x,h,**kw)
+                result=adapter(frame,target,xcols,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3,adapter=adapter)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
             elif name=="moirai2":
                 result=_moirai2(frame,target,horizon)
                 result.update({"mae":None,"rmse":None,"mape":None})
