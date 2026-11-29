@@ -69,8 +69,15 @@ def _preprocess(state: ForecastState):
     return {"prepared_path":path,"status":"awaiting_approval"}
 
 def _train(state: ForecastState):
+    def report(done, total, model_name):
+        progress = 52 + int(35 * done / max(total, 1))
+        upsert_experiment(state["job_id"], state.get("file_path",""), "running",
+                          {"target":state.get("target"),"stage":"training","progress":progress,
+                           "message":f"Completed {done}/{total} models; last: {model_name}",
+                           "models_completed":done,"models_total":total})
     results = run_benchmarks(state["prepared_path"], state["target"], state.get("regressors", []),
-                             state.get("models", []), int(state["horizon"]), state.get("frequency","D"))
+                             state.get("models", []), int(state["horizon"]), state.get("frequency","D"),
+                             progress_callback=report)
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
         errors = "; ".join([str(r.get("model")) + ": " + str(r.get("error", "no forecast")) for r in results])
