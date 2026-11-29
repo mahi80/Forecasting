@@ -65,6 +65,11 @@ def job_page(request:Request,job:str):
     try:
         snap=workflow_snapshot(job)
         state=snap["values"]; pending=snap["interrupt"]
+        if not state:
+            exp=get_experiment(job)
+            if not exp: raise HTTPException(404,"Experiment not found.")
+            state={"status":exp["status"],**exp["payload"]}
+            pending=None
     except Exception as exc:
         # A just-created job may be queued before its first PostgreSQL checkpoint.
         exp=get_experiment(job)
