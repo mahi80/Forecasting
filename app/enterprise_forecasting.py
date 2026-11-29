@@ -215,6 +215,7 @@ def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapte
     return {"folds":len(origins),"observations":len(actual),
             "mae":float(mean_absolute_error(actual,predicted)),
             "rmse":float(np.sqrt(mean_squared_error(actual,predicted))),
+            "mape":float(np.mean(np.abs((np.asarray(actual)-np.asarray(predicted))/np.maximum(np.abs(actual),1e-8)))*100),
             "residual_q10":float(qlo),"residual_q90":float(qhi),
             "base_interval_coverage":base_coverage,
             "calibrated_interval_coverage":float(np.mean((np.asarray(actual)>=calibrated_lo)&(np.asarray(actual)<=calibrated_hi)))}
@@ -234,6 +235,7 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result=_chronos2(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None})
                 result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
