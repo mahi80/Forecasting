@@ -8,6 +8,7 @@ import pandas as pd
 from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
 from .experiment_store import list_experiments, get_experiment
 from .visualization import forecast_chart, explainability_chart, forecast_csv
+from .future_covariates import validate_future_covariates
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -46,17 +47,35 @@ async def upload(request:Request,file:UploadFile=File(...)):
     return templates.TemplateResponse("config.html",{"request":request,"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
 
 @app.post("/jobs")
-def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
+async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
                regressors:list[str]=Form([]),models:list[str]=Form(["histgb"]),
-               frequency:str=Form("D"),horizon:int=Form(7)):
+               frequency:str=Form("D"),horizon:int=Form(7),
+               future_covariates:UploadFile|None=File(None)):
     p=Path(path).resolve()
     if UPLOAD.resolve() not in p.parents or not p.exists(): raise HTTPException(400,"Invalid uploaded dataset path.")
     if target in regressors or timestamp_col in regressors: raise HTTPException(400,"Target/timestamp cannot be selected as regressors.")
     if not models: raise HTTPException(400,"Select at least one model.")
+    horizon=max(1,min(int(horizon),365))
+    future_path=None
+    if future_covariates and future_covariates.filename:
+        if not future_covariates.filename.lower().endswith(".csv"):
+            raise HTTPException(400,"Future-known covariates must be uploaded as CSV.")
+        raw=await future_covariates.read()
+        if len(raw)>25*1024*1024: raise HTTPException(413,"Future covariate CSV exceeds 25 MB.")
+        future_path=UPLOAD/f"{uuid.uuid4().hex}_future_{Path(future_covariates.filename).name}"
+        future_path.write_bytes(raw)
+        try:
+            original=pd.read_csv(p)
+            if timestamp_col not in original: raise ValueError(f"Historical CSV has no timestamp column '{timestamp_col}'.")
+            last=pd.to_datetime(original[timestamp_col],errors="coerce").dropna().max()
+            future_path=Path(validate_future_covariates(str(future_path),timestamp_col,regressors,last,horizon,frequency))
+        except Exception as exc:
+            raise HTTPException(400,f"Invalid future covariate CSV: {exc}")
     job=uuid.uuid4().hex
     state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
-           "regressors":regressors,"models":models,"frequency":frequency,
-           "horizon":max(1,min(int(horizon),365)),"status":"queued","approval_notes":[]}
+           "regressors":regressors,"models":models,"frequency":frequency,"horizon":horizon,
+           "future_covariates_path":str(future_path) if future_path else None,
+           "status":"queued","approval_notes":[]}
     start_workflow(state)
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
