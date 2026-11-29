@@ -17,7 +17,7 @@ class User:
     claims:dict
 
 def current_user(request:Request,credentials:HTTPAuthorizationCredentials|None=Depends(bearer)):
-    if os.getenv("AUTH_DISABLED","false").lower()=="true" and os.getenv("ENVIRONMENT","development")!="production":
+    if os.getenv("AUTH_DISABLED","false").lower()=="true" and os.getenv("ENVIRONMENT","development") in ("development","test"):
         return User("local-dev",{"admin","operator","reviewer","viewer"},{"sub":"local-dev"})
     token=(credentials.credentials if credentials else request.cookies.get("access_token"))
     if not token: raise HTTPException(401,"Sign in through your organization's OIDC provider.")
