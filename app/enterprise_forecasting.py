@@ -231,6 +231,13 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
         try:
             if name in {"histgb","catboost","xgboost","lightgbm"}:
                 result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
+                result["rolling_origin"]=rolling_origin_backtest(
+                    frame,target,xcols,name,horizon,folds=3,
+                    adapter=lambda hist,t,x,h,**kw:_tree_forecast(hist,t,x,name,h,kw.get("future_covariates")))
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Expanding-window rolling-origin residual calibration"
             elif name=="chronos2":
                 result=_chronos2(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None})
