@@ -16,7 +16,7 @@ def run_initial(self,state):
     except Exception as exc:
         mark_task(job,"retrying",{"error":str(exc),"attempt":self.request.retries+1})
         raise self.retry(exc=exc)
-    mark_task(job,"worker_finished",{"celery_task_id":self.request.id})
+    # _sync_status writes the authoritative LangGraph stage (including approval interrupts).
 
 @celery_app.task(bind=True,name="app.tasks.run_resume",max_retries=3,default_retry_delay=15)
 def run_resume(self,job_id,answer):
