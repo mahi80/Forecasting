@@ -15,7 +15,9 @@ from .experiment_store import request_cancel, mark_task
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
-app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
+app=FastAPI(title="Multivariate Forecasting Workbench",version="2.1.0")
+from prometheus_fastapi_instrumentator import Instrumentator
+Instrumentator().instrument(app).expose(app,endpoint="/metrics",dependencies=[Depends(require_roles("admin"))])
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
 
 MODEL_OPTIONS=[
@@ -156,8 +158,3 @@ def retry_job(job:str):
     mark_task(job,"queued",{"celery_task_id":task.id,"retry_requested":True})
     return {"job_id":job,"status":"queued","task_id":task.id}
 
-@app.get("/metrics")
-def metrics():
-    from prometheus_client import generate_latest
-    from fastapi.responses import Response
-    return Response(generate_latest(),media_type="text/plain; version=0.0.4")
