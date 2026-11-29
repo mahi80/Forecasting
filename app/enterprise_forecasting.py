@@ -71,6 +71,32 @@ def _quantile_band(point,residuals):
     lo,hi=np.quantile(np.asarray(residuals,dtype=float),[.1,.9])
     return (np.asarray(point)+lo).tolist(),(np.asarray(point)+hi).tolist()
 
+def walk_forward_tree_backtest(frame,target,xcols,model_name,horizon,folds=3):
+    """Expanding-window multi-origin evaluation; features use lagged target values."""
+    z=_features(frame,target,xcols)
+    n=len(z); h=int(horizon)
+    origins=[n-h*(folds-i) for i in range(folds)]
+    actual=[]; predicted=[]; origin_labels=[]
+    for cut in origins:
+        if cut<30 or cut+h>n: continue
+        train=z.iloc[:cut]; test=z.iloc[cut:cut+h]
+        estimator=_tree_model(model_name)
+        estimator.fit(train.drop(columns="target"),train["target"])
+        pred=estimator.predict(test.drop(columns="target"))
+        actual.extend(test["target"].astype(float).tolist())
+        predicted.extend(np.asarray(pred,dtype=float).tolist())
+        origin_labels.extend([str(test.index[0])]*len(test))
+    if not actual: raise ValueError("Insufficient rows for requested walk-forward folds.")
+    a=np.asarray(actual); p=np.asarray(predicted); residual=a-p
+    lo,hi=np.quantile(residual,[.1,.9])
+    return {"folds":len(set(origin_labels)),"observations":len(a),
+            "mae":float(mean_absolute_error(a,p)),
+            "rmse":float(np.sqrt(mean_squared_error(a,p))),
+            "mape":float(np.mean(np.abs((a-p)/np.maximum(np.abs(a),1e-8)))*100),
+            "residual_q10":float(lo),"residual_q90":float(hi),
+            "interval_coverage":float(np.mean((a>=p+lo)&(a<=p+hi))),
+            "validation_method":"expanding-window walk-forward"}
+
 def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
     z=_features(frame,target,xcols); cut=int(len(z)*.8)
     tr,te=z.iloc[:cut],z.iloc[cut:]
@@ -94,6 +120,9 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
         new={c:(float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1])) for c in xcols}; new[target]=val
         history.loc[nxt]=new
     lower,upper=_quantile_band(future,residual)
+    walk_forward=walk_forward_tree_backtest(frame,target,xcols,name,horizon,folds=3)
+    lower=(np.asarray(future)+walk_forward['residual_q10']).tolist()
+    upper=(np.asarray(future)+walk_forward['residual_q90']).tolist()
     shap_values=[]
     try:
         import shap
@@ -112,7 +141,7 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
             "mape":float(np.mean(np.abs((te.target.to_numpy()-pred)/np.maximum(np.abs(te.target.to_numpy()),1e-8)))*100),
             "forecast":future,"lower":lower,"upper":upper,"explainability":shap_values,
             "validation_actual":te.target.tolist(),"validation_predicted":pred.tolist(),
-            "validation_dates":[str(x) for x in te.index],"interval_method":"Empirical chronological holdout residual quantiles (80% nominal band; validate coverage).",
+            "validation_dates":[str(x) for x in te.index],"walk_forward":walk_forward,"interval_method":"Walk-forward residual quantiles (empirical; inspect observed coverage).",
             "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
 
 def _chronos2(frame,target,xcols,horizon,future_covariates=None):
