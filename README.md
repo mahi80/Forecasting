@@ -59,7 +59,7 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 
 ## Production hardening
 
-The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
+The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
 
 ## Product walkthrough video
 
