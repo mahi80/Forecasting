@@ -1,40 +1,102 @@
 from pathlib import Path
-import tempfile, json
+import os, uuid
 from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from . import workflow
+import pandas as pd
+from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
+from .experiment_store import list_experiments, get_experiment
+from .visualization import forecast_chart, explainability_chart, forecast_csv
 
-app=FastAPI(title="Multivariate Forecasting Workbench")
-templates=Jinja2Templates(directory="app/templates")
-UPLOAD=Path("data/uploads"); UPLOAD.mkdir(parents=True,exist_ok=True)
+BASE=Path(__file__).resolve().parent.parent
+UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
+templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
+app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
+app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
+
+MODEL_OPTIONS=[
+ {"id":"histgb","label":"Histogram Gradient Boosting","kind":"ML baseline"},
+ {"id":"catboost","label":"CatBoost","kind":"Gradient boosting"},
+ {"id":"xgboost","label":"XGBoost","kind":"Gradient boosting"},
+ {"id":"lightgbm","label":"LightGBM","kind":"Gradient boosting"},
+ {"id":"chronos2","label":"Amazon Chronos-2","kind":"Foundation model · multivariate covariates"},
+ {"id":"timesfm3","label":"Google TimesFM 3","kind":"Foundation model · native multivariate"},
+ {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
+]
 
 @app.get("/",response_class=HTMLResponse)
 def home(request:Request):
-    return templates.TemplateResponse("index.html",{"request":request})
+    return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
+
+@app.get("/health")
+def health():
+    return {"status":"ok","checkpoint_backend":"postgresql","workflow":"langgraph"}
 
 @app.post("/upload",response_class=HTMLResponse)
 async def upload(request:Request,file:UploadFile=File(...)):
-    if not file.filename.lower().endswith(".csv"): raise HTTPException(400,"CSV only")
-    p=UPLOAD/(next(tempfile._get_candidate_names())+"_"+Path(file.filename).name)
-    p.write_bytes(await file.read())
-    import pandas as pd
-    cols=list(pd.read_csv(p,nrows=2).columns)
-    return templates.TemplateResponse("config.html",{"request":request,"path":str(p),"columns":cols})
+    if not file.filename.lower().endswith(".csv"): raise HTTPException(400,"Please upload a CSV file.")
+    content=await file.read()
+    if len(content)>100*1024*1024: raise HTTPException(413,"CSV exceeds the 100 MB upload limit.")
+    path=UPLOAD/f"{uuid.uuid4().hex}_{Path(file.filename).name}"
+    path.write_bytes(content)
+    try: cols=list(pd.read_csv(path,nrows=5).columns)
+    except Exception as exc:
+        path.unlink(missing_ok=True); raise HTTPException(400,f"Invalid CSV: {exc}")
+    return templates.TemplateResponse("config.html",{"request":request,"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
 
 @app.post("/jobs")
-def create(path:str=Form(...),ts:str=Form(...),target:str=Form(...),xcols:list[str]=Form([]),models:list[str]=Form(["histgb"]),freq:str=Form("D"),horizon:int=Form(7)):
-    job=workflow.start(path,ts,target,xcols,models,max(1,min(horizon,365)))
-    workflow.JOBS[job].update(path=path,ts=ts,target=target,xcols=xcols,models=models,freq=freq,horizon=horizon)
+def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
+               regressors:list[str]=Form([]),models:list[str]=Form(["histgb"]),
+               frequency:str=Form("D"),horizon:int=Form(7)):
+    p=Path(path).resolve()
+    if UPLOAD.resolve() not in p.parents or not p.exists(): raise HTTPException(400,"Invalid uploaded dataset path.")
+    if target in regressors or timestamp_col in regressors: raise HTTPException(400,"Target/timestamp cannot be selected as regressors.")
+    if not models: raise HTTPException(400,"Select at least one model.")
+    job=uuid.uuid4().hex
+    state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
+           "regressors":regressors,"models":models,"frequency":frequency,
+           "horizon":max(1,min(int(horizon),365)),"status":"queued","approval_notes":[]}
+    start_workflow(state)
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.get("/jobs/{job}",response_class=HTMLResponse)
-def status(request:Request,job:str):
-    if job not in workflow.JOBS: raise HTTPException(404)
-    return templates.TemplateResponse("job.html",{"request":request,"job":workflow.JOBS[job],"id":job})
+def job_page(request:Request,job:str):
+    try: snap=workflow_snapshot(job)
+    except Exception as exc: raise HTTPException(404,f"Job/checkpoint not found: {exc}")
+    state=snap["values"]; pending=snap["interrupt"]
+    chart_html=None; shap_html=None
+    if state.get("model_results") and state.get("prepared_path"):
+        chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
+        shap_html=explainability_chart(state["model_results"],state.get("approved_model") or state.get("champion"))
+    return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
+        "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"]})
 
-@app.post("/jobs/{job}/approve/{stage}")
-def approve(job:str,stage:str):
-    if job not in workflow.JOBS: raise HTTPException(404)
-    workflow.approve(job,stage)
+@app.post("/jobs/{job}/approve")
+def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str=Form("")):
+    if decision not in ("approve","reject"): raise HTTPException(400,"Invalid decision.")
+    try:
+        snap=workflow_snapshot(job)
+        pending=snap["interrupt"]
+        if not pending: raise HTTPException(409,"This workflow is not waiting for approval.")
+        if pending["stage"]=="champion_review" and decision=="approve" and approved_model:
+            valid={r.get("model") for r in snap["values"].get("model_results",[]) if r.get("forecast")}
+            if approved_model not in valid: raise HTTPException(400,"Selected model has no forecast output.")
+        resume_workflow(job,decision=="approve",notes,approved_model or None)
+    except HTTPException: raise
+    except Exception as exc: raise HTTPException(500,str(exc))
     return RedirectResponse(f"/jobs/{job}",status_code=303)
+
+@app.get("/history",response_class=HTMLResponse)
+def history(request:Request):
+    return templates.TemplateResponse("history.html",{"request":request,"experiments":list_experiments(100)})
+
+@app.get("/jobs/{job}/forecast.csv")
+def download_forecast(job:str):
+    exp=get_experiment(job)
+    if not exp: raise HTTPException(404,"Experiment not found.")
+    if exp["status"]!="completed": raise HTTPException(409,"Forecast has not been approved.")
+    state=workflow_snapshot(job)["values"]
+    df=forecast_csv(state["prepared_path"],state["target"],state["model_results"],state["approved_model"])
+    return StreamingResponse(iter([df.to_csv(index=False)]),media_type="text/csv",
+                             headers={"Content-Disposition":f'attachment; filename="{job}_forecast.csv"'})
