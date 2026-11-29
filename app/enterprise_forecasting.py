@@ -117,28 +117,27 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
 
 def _chronos2(frame,target,xcols,horizon,future_covariates=None):
     from chronos import Chronos2Pipeline
-    import torch
-    device=os.getenv("FORECAST_DEVICE","auto")
+    device=os.getenv("FORECAST_DEVICE","cuda")
     pipe=Chronos2Pipeline.from_pretrained(os.getenv("CHRONOS2_CHECKPOINT","amazon/chronos-2"),device_map=device)
     df=frame.reset_index().rename(columns={frame.index.name or "index":"timestamp"})
     if "timestamp" not in df.columns: df=df.rename(columns={df.columns[0]:"timestamp"})
     df.insert(0,"item_id","series_1")
+    future_df=None
     if future_covariates is not None:
         freq=pd.infer_freq(frame.index)
         if not freq: raise ValueError("Cannot infer timestamp frequency for Chronos-2 future covariates.")
-        future=future_covariates.copy()
-        future.insert(0,"timestamp",pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:])
-        future.insert(0,"item_id","series_1")
-        future[target]=np.nan
-        df=pd.concat([df,future],ignore_index=True)
-    pred=pipe.predict_df(df,id_column="item_id",timestamp_column="timestamp",target=target,
+        future_df=future_covariates.copy().reset_index().rename(columns={future_covariates.index.name or "index":"timestamp"})
+        if "timestamp" not in future_df.columns: future_df=future_df.rename(columns={future_df.columns[0]:"timestamp"})
+        future_df.insert(0,"item_id","series_1")
+        future_df["timestamp"]=pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:]
+    pred=pipe.predict_df(df,future_df=future_df,id_column="item_id",timestamp_column="timestamp",target=target,
                          prediction_length=horizon,quantile_levels=QUANTILES,freq=None)
     row=pred[pred["target_name"]==target] if "target_name" in pred.columns else pred
     return {"forecast":row["predictions"].astype(float).tolist(),
             "lower":row["0.1"].astype(float).tolist(),"upper":row["0.9"].astype(float).tolist(),
             "median":row["0.5"].astype(float).tolist(),
             "interval_method":"Chronos-2 native 10th/90th quantiles",
-            "covariate_assumption":"Selected regressors are supplied as past-only covariates in the Chronos-2 long-format input."}
+            "covariate_assumption":"Chronos-2 receives historical X columns as past covariates and optional future_df as known-future covariates."}
 
 def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
     if os.getenv("TIMESFM3_NONCOMMERCIAL_ACK", "").lower() not in ("1", "true", "yes"):
@@ -153,7 +152,7 @@ def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
     kwargs={"contexts":[y],"horizon":horizon,"return_quantiles":True,"use_symmetric_averaging":False}
     if cov is not None: kwargs["past_only_covariates"]=[cov]
     if future_covariates is not None and xcols:
-        kwargs["future_covariates"]=[future_covariates[xcols].to_numpy(dtype=np.float32).T]
+        kwargs["past_future_covariates"]=[np.concatenate([cov, future_covariates[xcols].to_numpy(dtype=np.float32).T],axis=1)]
     out=list(model.predict_batch(**kwargs))[0]
     forecast=np.asarray(out.forecast)[0].astype(float).tolist()
     q=np.asarray(out.quantiles)[0]
@@ -172,13 +171,15 @@ def _moirai2(frame,target,horizon):
     values=frame[target].to_numpy(dtype=np.float32)
     output=model.predict([values])
     arr=output.detach().cpu().numpy() if hasattr(output,"detach") else np.asarray(output)
-    if arr.ndim == 3:
-        # [batch, quantile, horizon]; Moirai-2 model cards/examples expose nine quantile levels.
+    if arr.ndim == 4:
+        # Official output shape: [batch, quantile, horizon, target_dim].
+        q=arr[0,:,:,0]
+    elif arr.ndim == 3:
         q=arr[0]
-        if q.shape[0] < 3: raise ValueError(f"Unexpected Moirai quantile shape: {arr.shape}")
-        lower=q[0,:horizon]; median=q[q.shape[0]//2,:horizon]; upper=q[-1,:horizon]
     else:
-        raise ValueError(f"Unexpected Moirai-2 output shape {arr.shape}; expected [batch, quantile, horizon].")
+        raise ValueError(f"Unexpected Moirai-2 output shape {arr.shape}.")
+    if q.shape[0] < 3: raise ValueError(f"Unexpected Moirai quantile shape: {q.shape}")
+    lower=q[0,:horizon]; median=q[q.shape[0]//2,:horizon]; upper=q[-1,:horizon]
     return {"forecast":median.astype(float).tolist(),"lower":lower.astype(float).tolist(),
             "upper":upper.astype(float).tolist(),
             "interval_method":"Moirai-2 native quantile forecast",
