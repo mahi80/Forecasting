@@ -71,6 +71,7 @@ def job_page(request:Request,job:str):
         if not exp: raise HTTPException(404,f"Job/checkpoint not found: {exc}")
         state={"status":exp["status"],**exp["payload"]}
         pending=None
+        snap={"next":[]}
     chart_html=None; shap_html=None
     if state.get("model_results") and state.get("prepared_path"):
         chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
