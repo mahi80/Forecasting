@@ -2,14 +2,17 @@
 import os, uuid, pytest
 pytestmark=pytest.mark.skipif(os.getenv("RUN_POSTGRES_INTEGRATION")!="1",reason="requires live PostgreSQL integration environment")
 
-def test_postgres_saver_persists_and_restores_graph_state():
+def test_postgres_saver_persists_and_restores_graph_state(monkeypatch,tmp_path):
     from langgraph.checkpoint.postgres import PostgresSaver
-    from app.enterprise_graph import build_forecast_graph
+    import app.enterprise_graph as eg
+    monkeypatch.setattr(eg,"profile_and_diagnose",lambda *a:({"rows":60,"columns":["y"]},{"y":{"note":"ok"}}))
     url=os.environ["CHECKPOINT_DATABASE_URL"]
     thread="pg-integration-"+uuid.uuid4().hex
+    monkeypatch.setattr(eg,"preprocess_dataset",lambda *a:str(tmp_path/"prepared.csv"))
+    monkeypatch.setattr(eg,"run_benchmarks",lambda *a,**kw:[{"model":"histgb","forecast":[1.0],"lower":[0.5],"upper":[1.5],"rmse":1.0}])
     with PostgresSaver.from_conn_string(url) as saver:
         saver.setup()
-        graph=build_forecast_graph(saver)
+        graph=eg.build_forecast_graph(saver)
         config={"configurable":{"thread_id":thread}}
         graph.invoke({"job_id":thread,"file_path":"/tmp/does-not-exist.csv","timestamp_col":"date","target":"y",
                       "regressors":[],"frequency":"D","horizon":1,"models":["histgb"],"approval_notes":[]},config=config)
