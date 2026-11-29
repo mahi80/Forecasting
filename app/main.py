@@ -112,6 +112,7 @@ def job_page(request:Request,job:str,user=Depends(require_roles("viewer","operat
     default_progress=100 if state.get("status") in ("completed","rejected") else 90 if state.get("model_results") else 45 if state.get("prepared_path") else 20 if state.get("profile") else 5
     if exp and exp.get("status") in ("cancelled","cancel_requested","failed"):
         state["status"]=exp["status"]
+        if exp.get("status")=="cancelled": pending=None
     if exp and exp.get("payload",{}).get("artifact"):
         state["artifact"]=exp["payload"]["artifact"]
     progress=(exp or {}).get("payload",{}).get("progress",default_progress)
@@ -157,6 +158,5 @@ def cancel_job(job:str,user=Depends(require_roles("operator"))):
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.get("/metrics")
-def metrics():
-    # Restrict this endpoint at the ingress/network layer to monitoring infrastructure.
+def metrics(user=Depends(require_roles("monitor","admin"))):
     return metrics_response()
