@@ -71,8 +71,12 @@ def _preprocess(state: ForecastState):
 def _train(state: ForecastState):
     results = run_benchmarks(state["prepared_path"], state["target"], state.get("regressors", []),
                              state.get("models", []), int(state["horizon"]), state.get("frequency","D"))
-    valid = [r for r in results if r.get("rmse") is not None]
-    champion = min(valid, key=lambda r:r["rmse"])["model"] if valid else None
+    forecastable = [r for r in results if r.get("forecast")]
+    if not forecastable:
+        errors = "; ".join([str(r.get("model")) + ": " + str(r.get("error", "no forecast")) for r in results])
+        raise RuntimeError("No selected model produced a forecast. Check model extras and worker logs. " + errors)
+    valid = [r for r in forecastable if r.get("rmse") is not None]
+    champion = min(valid, key=lambda r:r["rmse"])["model"] if valid else forecastable[0]["model"]
     return {"model_results":results,"champion":champion,"status":"awaiting_approval"}
 
 def _persist(state: ForecastState):
