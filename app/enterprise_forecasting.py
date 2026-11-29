@@ -1,0 +1,266 @@
+"""Forecast adapters, quantile intervals, leakage-aware tree baselines and SHAP explanations."""
+from __future__ import annotations
+import os, json, uuid, importlib.util, warnings
+from pathlib import Path
+import numpy as np
+import pandas as pd
+from statsmodels.tsa.stattools import adfuller,kpss
+from sklearn.metrics import mean_absolute_error,mean_squared_error
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.inspection import permutation_importance
+
+ARTIFACTS=Path("data/experiments"); ARTIFACTS.mkdir(parents=True,exist_ok=True)
+QUANTILES=[0.1,0.5,0.9]
+
+def _load(path,ts):
+    df=pd.read_csv(path); df[ts]=pd.to_datetime(df[ts],errors="coerce")
+    return df.dropna(subset=[ts]).sort_values(ts).drop_duplicates(ts).set_index(ts)
+
+def profile_and_diagnose(path,ts,cols):
+    df=_load(path,ts); diag={}
+    for col in cols:
+        s=pd.to_numeric(df[col],errors="coerce").dropna()
+        item={"n":int(len(s)),"adf_p":None,"kpss_p":None,"note":"Insufficient observations"}
+        if len(s)>20 and s.nunique()>1:
+            try:item["adf_p"]=float(adfuller(s,autolag="AIC")[1])
+            except Exception:pass
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore"); item["kpss_p"]=float(kpss(s,nlags="auto")[1])
+            except Exception:pass
+            item["note"]="Stationary evidence" if item["adf_p"] is not None and item["kpss_p"] is not None and item["adf_p"]<.05 and item["kpss_p"]>=.05 else "Review trend / differencing / structural breaks"
+        diag[col]=item
+    return {"rows":len(df),"columns":list(df.columns),"missing":df.isna().sum().astype(int).to_dict(),
+            "start":str(df.index.min()),"end":str(df.index.max())},diag
+
+def preprocess_dataset(path,ts,target,xcols,freq):
+    df=_load(path,ts); cols=[target]+xcols
+    missing=[c for c in cols if c not in df.columns]
+    if missing: raise ValueError(f"Columns not found: {missing}")
+    frame=df[cols].apply(pd.to_numeric,errors="coerce")
+    if freq and freq!="infer": frame=frame.resample(freq).mean()
+    frame=frame.interpolate(method="time",limit_direction="both").ffill().bfill().dropna()
+    if len(frame)<50: raise ValueError("At least 50 usable observations are recommended.")
+    out=ARTIFACTS/f"{uuid.uuid4().hex}_prepared.csv"; frame.to_csv(out,index_label="timestamp")
+    return str(out)
+
+def _features(frame,target,xcols):
+    x=pd.DataFrame(index=frame.index)
+    for lag in [1,2,3,7,14]: x[f"{target}_lag{lag}"]=frame[target].shift(lag)
+    for c in xcols:
+        x[f"{c}_now"]=frame[c]; x[f"{c}_lag1"]=frame[c].shift(1)
+    x["rolling_mean_7"]=frame[target].shift(1).rolling(7).mean()
+    x["rolling_std_7"]=frame[target].shift(1).rolling(7).std()
+    x["dow"]=frame.index.dayofweek; x["month"]=frame.index.month
+    x["target"]=frame[target]
+    return x.dropna()
+
+def _tree_model(name):
+    if name=="catboost":
+        from catboost import CatBoostRegressor
+        return CatBoostRegressor(iterations=350,depth=6,learning_rate=.04,verbose=False,random_seed=42)
+    if name=="xgboost":
+        from xgboost import XGBRegressor
+        return XGBRegressor(n_estimators=350,max_depth=5,learning_rate=.04,objective="reg:squarederror",random_state=42,n_jobs=4)
+    if name=="lightgbm":
+        from lightgbm import LGBMRegressor
+        return LGBMRegressor(n_estimators=350,learning_rate=.04,verbosity=-1,random_state=42)
+    return HistGradientBoostingRegressor(max_iter=250,learning_rate=.06,random_state=42)
+
+def _quantile_band(point,residuals):
+    lo,hi=np.quantile(np.asarray(residuals,dtype=float),[.1,.9])
+    return (np.asarray(point)+lo).tolist(),(np.asarray(point)+hi).tolist()
+
+def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
+    z=_features(frame,target,xcols); cut=int(len(z)*.8)
+    tr,te=z.iloc[:cut],z.iloc[cut:]
+    if len(te)<5: raise ValueError("Insufficient holdout rows for time-ordered evaluation.")
+    model=_tree_model(name); model.fit(tr.drop(columns="target"),tr.target)
+    pred=model.predict(te.drop(columns="target")); residual=(te.target.to_numpy()-pred)
+    # Refit on all history after evaluating on the chronological holdout.
+    model.fit(z.drop(columns="target"),z.target)
+    history=frame.copy(); future=[]
+    for _ in range(horizon):
+        row={}
+        for lag in [1,2,3,7,14]:
+            row[f"{target}_lag{lag}"]=float(history[target].iloc[-lag]) if len(history)>=lag else float(history[target].iloc[-1])
+        for c in xcols:
+            row[f"{c}_now"]=float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1]); row[f"{c}_lag1"]=float(history[c].iloc[-1])
+        row["rolling_mean_7"]=float(history[target].tail(7).mean())
+        row["rolling_std_7"]=float(history[target].tail(7).std() or 0)
+        nxt=history.index[-1]+(history.index[-1]-history.index[-2])
+        row["dow"]=nxt.dayofweek; row["month"]=nxt.month
+        val=float(model.predict(pd.DataFrame([row]))[0]); future.append(val)
+        new={c:(float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1])) for c in xcols}; new[target]=val
+        history.loc[nxt]=new
+    lower,upper=_quantile_band(future,residual)
+    shap_values=[]
+    try:
+        import shap
+        explainer=shap.TreeExplainer(model)
+        vals=explainer.shap_values(te.drop(columns="target").tail(min(200,len(te))))
+        shap_values=[{"feature":c,"mean_abs_shap":float(v)} for c,v in zip(te.drop(columns="target").columns,np.abs(vals).mean(axis=0))]
+        shap_values.sort(key=lambda x:x["mean_abs_shap"],reverse=True)
+    except Exception:
+        try:
+            pi=permutation_importance(model,te.drop(columns="target"),te.target,n_repeats=5,random_state=42)
+            shap_values=[{"feature":c,"mean_abs_shap":float(v),"source":"permutation_fallback"} for c,v in zip(te.drop(columns="target").columns,pi.importances_mean)]
+            shap_values.sort(key=lambda x:x["mean_abs_shap"],reverse=True)
+        except Exception: pass
+    return {"model":name,"mae":float(mean_absolute_error(te.target,pred)),
+            "rmse":float(np.sqrt(mean_squared_error(te.target,pred))),
+            "mape":float(np.mean(np.abs((te.target.to_numpy()-pred)/np.maximum(np.abs(te.target.to_numpy()),1e-8)))*100),
+            "forecast":future,"lower":lower,"upper":upper,"explainability":shap_values,
+            "validation_actual":te.target.tolist(),"validation_predicted":pred.tolist(),
+            "validation_dates":[str(x) for x in te.index],"interval_method":"Empirical chronological holdout residual quantiles (80% nominal band; validate coverage).",
+            "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
+
+def _chronos2(frame,target,xcols,horizon,future_covariates=None):
+    from chronos import Chronos2Pipeline
+    device=os.getenv("FORECAST_DEVICE","cuda")
+    pipe=Chronos2Pipeline.from_pretrained(os.getenv("CHRONOS2_CHECKPOINT","amazon/chronos-2"),device_map=device)
+    df=frame.reset_index().rename(columns={frame.index.name or "index":"timestamp"})
+    if "timestamp" not in df.columns: df=df.rename(columns={df.columns[0]:"timestamp"})
+    df.insert(0,"item_id","series_1")
+    future_df=None
+    if future_covariates is not None:
+        freq=pd.infer_freq(frame.index)
+        if not freq: raise ValueError("Cannot infer timestamp frequency for Chronos-2 future covariates.")
+        future_df=future_covariates.copy().reset_index().rename(columns={future_covariates.index.name or "index":"timestamp"})
+        if "timestamp" not in future_df.columns: future_df=future_df.rename(columns={future_df.columns[0]:"timestamp"})
+        future_df.insert(0,"item_id","series_1")
+        future_df["timestamp"]=pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:]
+    pred=pipe.predict_df(df,future_df=future_df,id_column="item_id",timestamp_column="timestamp",target=target,
+                         prediction_length=horizon,quantile_levels=QUANTILES,freq=None)
+    row=pred[pred["target_name"]==target] if "target_name" in pred.columns else pred
+    return {"forecast":row["predictions"].astype(float).tolist(),
+            "lower":row["0.1"].astype(float).tolist(),"upper":row["0.9"].astype(float).tolist(),
+            "median":row["0.5"].astype(float).tolist(),
+            "interval_method":"Chronos-2 native 10th/90th quantiles",
+            "covariate_assumption":"Chronos-2 receives historical X columns as past covariates and optional future_df as known-future covariates."}
+
+def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
+    if os.getenv("TIMESFM3_NONCOMMERCIAL_ACK", "").lower() not in ("1", "true", "yes"):
+        raise RuntimeError("TimesFM 3 self-hosted weights are non-commercial. Set TIMESFM3_NONCOMMERCIAL_ACK=true only for eligible non-commercial evaluation; use an authorized Google Cloud endpoint for commercial workloads.")
+    import numpy as np
+    from timesfm3 import TimesFM3Evaluator, ModelConfig
+    config=ModelConfig(checkpoint_path=os.getenv("TIMESFM3_CHECKPOINT","google/timesfm-3.0-pytorch"),
+                       per_core_batch_size=1,device=os.getenv("FORECAST_DEVICE","auto"))
+    model=TimesFM3Evaluator(config)
+    y=frame[target].to_numpy(dtype=np.float32).reshape(1,-1)
+    cov=frame[xcols].to_numpy(dtype=np.float32).T if xcols else None
+    kwargs={"contexts":[y],"horizon":horizon,"return_quantiles":True,"use_symmetric_averaging":False}
+    if cov is not None: kwargs["past_only_covariates"]=[cov]
+    if future_covariates is not None and xcols:
+        kwargs["past_future_covariates"]=[np.concatenate([cov, future_covariates[xcols].to_numpy(dtype=np.float32).T],axis=1)]
+    out=list(model.predict_batch(**kwargs))[0]
+    forecast=np.asarray(out.forecast)[0].astype(float).tolist()
+    q=np.asarray(out.quantiles)[0]
+    # TimesFM-3 returns nine deciles; take 10th and 90th.
+    return {"forecast":forecast,"lower":q[:,0].astype(float).tolist(),"upper":q[:,-1].astype(float).tolist(),
+            "median":q[:,4].astype(float).tolist(),"interval_method":"TimesFM-3 native quantiles",
+            "covariate_assumption":"Selected X channels are passed as past-only covariates and, when uploaded, concatenated with known-future values as past_future_covariates."}
+
+def _moirai2(frame,target,horizon):
+    # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
+    from uni2ts.model.moirai2 import Moirai2Forecast,Moirai2Module
+    ckpt=os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small")
+    module=Moirai2Module.from_pretrained(ckpt)
+    model=Moirai2Forecast(module=module,prediction_length=horizon,context_length=min(4000,len(frame)),
+                          target_dim=1,feat_dynamic_real_dim=0,past_feat_dynamic_real_dim=0)
+    values=frame[target].to_numpy(dtype=np.float32).reshape(-1,1)
+    output=model.predict([values])
+    arr=output.detach().cpu().numpy() if hasattr(output,"detach") else np.asarray(output)
+    if arr.ndim == 4:
+        # Official output shape: [batch, quantile, horizon, target_dim].
+        q=arr[0,:,:,0]
+    elif arr.ndim == 3:
+        q=arr[0]
+    else:
+        raise ValueError(f"Unexpected Moirai-2 output shape {arr.shape}.")
+    if q.shape[0] < 3: raise ValueError(f"Unexpected Moirai quantile shape: {q.shape}")
+    lower=q[0,:horizon]; median=q[q.shape[0]//2,:horizon]; upper=q[-1,:horizon]
+    return {"forecast":median.astype(float).tolist(),"lower":lower.astype(float).tolist(),
+            "upper":upper.astype(float).tolist(),
+            "interval_method":"Moirai-2 native quantile forecast",
+            "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
+
+def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapter=None):
+    """Expanding-window validation and empirical residual calibration."""
+    if adapter is None:
+        adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
+                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h)}[model_name]
+    n=len(frame)
+    count=min(int(folds),max(1,(n-30)//max(1,horizon)))
+    origins=[n-horizon*(count-i) for i in range(count)]
+    actual=[]; predicted=[]; base_lo=[]; base_hi=[]
+    for cut in origins:
+        history=frame.iloc[:cut]
+        truth=frame[target].iloc[cut:cut+horizon].to_numpy(dtype=float)
+        if len(truth)!=horizon: continue
+        future_x=frame[xcols].iloc[cut:cut+horizon].copy() if xcols else None
+        output=adapter(history,target,xcols,horizon,future_covariates=future_x)
+        pred=np.asarray(output["forecast"],dtype=float)[:horizon]
+        if len(pred)!=horizon: continue
+        actual.extend(truth.tolist()); predicted.extend(pred.tolist())
+        if output.get("lower") is not None and output.get("upper") is not None:
+            base_lo.extend(np.asarray(output["lower"],dtype=float)[:horizon].tolist())
+            base_hi.extend(np.asarray(output["upper"],dtype=float)[:horizon].tolist())
+    if not actual: raise ValueError("Rolling-origin backtest produced no valid folds.")
+    residual=np.asarray(actual)-np.asarray(predicted)
+    qlo,qhi=np.quantile(residual,[.1,.9])
+    calibrated_lo=np.asarray(predicted)+qlo; calibrated_hi=np.asarray(predicted)+qhi
+    base_coverage=(float(np.mean((np.asarray(actual)>=base_lo)&(np.asarray(actual)<=base_hi)))
+                   if len(base_lo)==len(actual) and len(base_hi)==len(actual) else None)
+    return {"folds":len(origins),"observations":len(actual),
+            "mae":float(mean_absolute_error(actual,predicted)),
+            "rmse":float(np.sqrt(mean_squared_error(actual,predicted))),
+            "mape":float(np.mean(np.abs((np.asarray(actual)-np.asarray(predicted))/np.maximum(np.abs(actual),1e-8)))*100),
+            "residual_q10":float(qlo),"residual_q90":float(qhi),
+            "base_interval_coverage":base_coverage,
+            "calibrated_interval_coverage":float(np.mean((np.asarray(actual)>=calibrated_lo)&(np.asarray(actual)<=calibrated_hi)))}
+
+def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None,future_covariates_path=None):
+    frame=pd.read_csv(path,index_col=0,parse_dates=True)
+    future_covariates=None
+    if future_covariates_path:
+        future_covariates=pd.read_csv(future_covariates_path,index_col=0,parse_dates=True)[xcols]
+        if len(future_covariates)!=horizon: raise ValueError("Future covariate rows must equal forecast horizon.")
+    results=[]
+    for name in models:
+        try:
+            if name in {"histgb","catboost","xgboost","lightgbm"}:
+                result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
+            elif name=="chronos2":
+                result=_chronos2(frame,target,xcols,horizon,future_covariates)
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
+            elif name=="timesfm3":
+                result=_timesfm3(frame,target,xcols,horizon,future_covariates)
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
+            elif name=="moirai2":
+                result=_moirai2(frame,target,horizon)
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="Moirai-2 native quantiles calibrated using expanding-window rolling-origin residuals"
+            else:
+                result={"error":"Unknown or not-yet-implemented model adapter."}
+            result["model"]=name
+        except Exception as exc:
+            result={"model":name,"error":f"{type(exc).__name__}: {exc}"}
+        results.append(result)
+        if progress_callback:
+            progress_callback(len(results), len(models), name)
+    return results

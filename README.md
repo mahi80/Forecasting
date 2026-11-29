@@ -27,6 +27,31 @@ Open http://127.0.0.1:8000.
 
 ## Important scope notes
 
-This repository contains a starter implementation, not a production-ready forecasting platform. The current workflow uses in-memory job state and a local thread pool; use a durable queue and persistent checkpoint store for deployment. The current model runners produce a holdout leaderboard; future-horizon forecast generation, SARIMAX/Prophet and foundation-model adapters (TimesFM, Chronos-2, Moirai, MOMENT, Mamba and Transformers) remain planned extensions. Stationarity tests are diagnostic; tree-based models do not require stationary inputs.
+The default `main` branch retains the lightweight starter. The `enterprise-forecasting-upgrade` branch replaces the in-memory workflow with a PostgreSQL-checkpointed LangGraph workflow and adds future forecasts, model adapters, visualizations and experiment history. It remains a pre-production integration: test model runtimes, security, data leakage, backtesting, failure recovery and deployment topology in your environment.
 
 Before production, add authentication/RBAC, durable job state, data leakage tests, walk-forward validation, future-covariate handling, model versioning, artifact storage, cancellation/retries and monitoring.
+
+
+## Enterprise upgrade (feature branch)
+
+The `enterprise-forecasting-upgrade` branch adds:
+
+- LangGraph StateGraph with PostgreSQL `PostgresSaver` checkpoints and resumable `interrupt()` / `Command(resume=...)` human approvals.
+- Chronos-2, TimesFM 3 and Moirai 2.0 adapter modules with explicit covariate capability boundaries.
+- Plotly forecast and interval charts, SHAP / permutation feature explanation, experiment history and forecast CSV export.
+- PostgreSQL Docker Compose service, environment template and workflow-resume test.
+
+Install `requirements-enterprise.txt`, configure `CHECKPOINT_DATABASE_URL`, then run `uvicorn app.main:app --reload`. See [Enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md).
+
+**Model constraints:** Chronos-2 and TimesFM 3 accept multivariate/covariate inputs. Moirai 2.0 adapter is univariate. TimesFM 3 self-hosted weights are non-commercial; use authorized Google Cloud inference for commercial workloads. The experiment UI now accepts an optional validated future-known covariate CSV; foundation models use expanding-window rolling-origin backtesting and empirical residual interval calibration.
+
+This branch needs dependency and model smoke tests in your target environment before production rollout.
+
+
+### Final pre-production work added
+
+- Optional future-known covariate CSV upload, strict horizon/timestamp validation and adapter-specific covariate routing.
+- Three expanding-window rolling-origin folds for Chronos-2, TimesFM 3 and Moirai 2.0; empirical residual calibration and interval coverage diagnostics.
+- PostgreSQL checkpoint integration test plus opt-in CUDA/model-checkpoint smoke tests and GitHub Actions workflow (`.github/workflows/integration.yml`).
+
+See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can run on GitHub-hosted runners. GPU/model tests require a configured self-hosted runner with CUDA, model packages and downloaded checkpoints; they have not been executed in this environment.
