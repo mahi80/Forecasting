@@ -27,7 +27,7 @@ Open http://127.0.0.1:8000.
 
 ## Important scope notes
 
-This repository contains a starter implementation, not a production-ready forecasting platform. The current workflow uses in-memory job state and a local thread pool; use a durable queue and persistent checkpoint store for deployment. The current model runners produce a holdout leaderboard; future-horizon forecast generation, SARIMAX/Prophet and foundation-model adapters (TimesFM, Chronos-2, Moirai, MOMENT, Mamba and Transformers) remain planned extensions. Stationarity tests are diagnostic; tree-based models do not require stationary inputs.
+The default `main` branch retains the lightweight starter. The `enterprise-forecasting-upgrade` branch replaces the in-memory workflow with a PostgreSQL-checkpointed LangGraph workflow and adds future forecasts, model adapters, visualizations and experiment history. It remains a pre-production integration: test model runtimes, security, data leakage, backtesting, failure recovery and deployment topology in your environment.
 
 Before production, add authentication/RBAC, durable job state, data leakage tests, walk-forward validation, future-covariate handling, model versioning, artifact storage, cancellation/retries and monitoring.
 
