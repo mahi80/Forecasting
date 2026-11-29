@@ -113,8 +113,12 @@ def _persist(state: ForecastState):
     result_file=artifact_dir/"forecast_results.json"
     result_file.write_text(json.dumps({"results":state.get("model_results",[]),"approved_model":state.get("approved_model"),"champion":state.get("champion")},default=str,indent=2))
     artifact_manifest=store_artifact(result_file,state["job_id"],"forecast-results",{"approved_model":state.get("approved_model"),"champion":state.get("champion")})
+    prepared_manifest=store_artifact(state["prepared_path"],state["job_id"],"prepared-dataset")
+    source_manifest=store_artifact(state["file_path"],state["job_id"],"source-dataset")
     payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target","future_covariates_path"]}
     payload["artifact"]=artifact_manifest
+    payload["prepared_artifact"]=prepared_manifest
+    payload["source_artifact"]=source_manifest
     upsert_experiment(state["job_id"], state.get("file_path",""), "completed", payload)
     return {"status":"completed"}
 
