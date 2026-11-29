@@ -57,7 +57,12 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
     p=Path(path).resolve()
     if UPLOAD.resolve() not in p.parents or not p.exists(): raise HTTPException(400,"Invalid uploaded dataset path.")
     if target in regressors or timestamp_col in regressors: raise HTTPException(400,"Target/timestamp cannot be selected as regressors.")
+    allowed={m["id"] for m in MODEL_OPTIONS}
     if not models: raise HTTPException(400,"Select at least one model.")
+    if not set(models).issubset(allowed): raise HTTPException(400,"One or more selected models are not supported.")
+    historical=pd.read_csv(p,nrows=2)
+    missing=[c for c in [timestamp_col,target]+regressors if c not in historical.columns]
+    if missing: raise HTTPException(400,f"Selected columns are missing from the uploaded file: {missing}")
     horizon=max(1,min(int(horizon),365))
     future_path=None
     if future_covariates and future_covariates.filename:
@@ -105,6 +110,10 @@ def job_page(request:Request,job:str,user=Depends(require_roles("viewer","operat
         shap_html=explainability_chart(state["model_results"],state.get("approved_model") or state.get("champion"))
     exp=get_experiment(job)
     default_progress=100 if state.get("status") in ("completed","rejected") else 90 if state.get("model_results") else 45 if state.get("prepared_path") else 20 if state.get("profile") else 5
+    if exp and exp.get("status") in ("cancelled","cancel_requested","failed"):
+        state["status"]=exp["status"]
+    if exp and exp.get("payload",{}).get("artifact"):
+        state["artifact"]=exp["payload"]["artifact"]
     progress=(exp or {}).get("payload",{}).get("progress",default_progress)
     message=(exp or {}).get("payload",{}).get("message")
     return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
