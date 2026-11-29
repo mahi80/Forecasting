@@ -85,5 +85,6 @@ for idx,fn in enumerate(scenes):
    im2=I.new("RGB",(W,H),BG); im2=I.blend(im2,im,k/4)
   else: im2=im
   im2.save(f"{FRAMES}/{len(frames):04d}.jpg",quality=86)
+  frames.append(1)
 subprocess.run(["ffmpeg","-y","-framerate",str(FPS),"-i",f"{FRAMES}/%04d.jpg","-c:v","libx264","-preset","medium","-crf","27","-pix_fmt","yuv420p","-movflags","+faststart","-an",f"{OUT}/forecasting-workbench-demo.mp4"],check=True)
 print(f"Rendered {OUT}/forecasting-workbench-demo.mp4")
