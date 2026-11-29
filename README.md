@@ -55,3 +55,8 @@ This branch needs dependency and model smoke tests in your target environment be
 - PostgreSQL checkpoint integration test plus opt-in CUDA/model-checkpoint smoke tests and GitHub Actions workflow (`.github/workflows/integration.yml`).
 
 See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can run on GitHub-hosted runners. GPU/model tests require a configured self-hosted runner with CUDA, model packages and downloaded checkpoints; they have not been executed in this environment.
+
+
+## Production hardening
+
+The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
