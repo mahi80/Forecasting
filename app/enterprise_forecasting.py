@@ -217,6 +217,35 @@ def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
             "median":q[:,4].astype(float).tolist(),"interval_method":"TimesFM-3 native quantiles",
             "covariate_assumption":"Selected X channels are passed as past-only covariates and, when uploaded, concatenated with known-future values as past_future_covariates."}
 
+def _moment(frame,target,xcols,horizon,future_covariates=None):
+    """MOMENT pretrained forecasting head; univariate target channel."""
+    import torch
+    from momentfm import MOMENTPipeline
+    device=os.getenv("FORECAST_DEVICE","cuda" if torch.cuda.is_available() else "cpu")
+    model=MOMENTPipeline.from_pretrained(os.getenv("MOMENT_CHECKPOINT","AutonLab/MOMENT-1-large"),
+        model_kwargs={"task_name":"forecasting","forecast_horizon":horizon,
+                      "head_dropout":0.1,"weight_decay":0,"freeze_encoder":True,
+                      "freeze_embedder":True,"freeze_head":False})
+    model.init(); model.to(device); model.eval()
+    values=frame[target].tail(512).to_numpy(dtype=np.float32).reshape(1,1,-1)
+    x=torch.as_tensor(values,device=device)
+    mask=torch.ones((1,x.shape[-1]),dtype=torch.bool,device=device)
+    with torch.no_grad(): output=model(x_enc=x,input_mask=mask)
+    forecast=output.forecast.detach().cpu().numpy().reshape(-1,horizon)[0]
+    return {"forecast":forecast.astype(float).tolist(),"lower":None,"upper":None,
+            "interval_method":"Empirical rolling-origin residual calibration",
+            "covariate_assumption":"MOMENT adapter currently forecasts the target channel only; X variables are not consumed."}
+
+def _custom_adapter(name,frame,target,xcols,horizon,future_covariates=None):
+    """Checkpoint-specific Mamba/Transformer adapters use a documented Python callable contract."""
+    mapping=json.loads(os.getenv("FORECAST_CUSTOM_ADAPTERS","{}"))
+    spec=mapping.get(name)
+    if not spec or ":" not in spec:
+        raise RuntimeError(f"No {name} adapter configured. Set FORECAST_CUSTOM_ADAPTERS JSON to a module:function callable.")
+    module_name,function_name=spec.split(":",1)
+    fn=getattr(importlib.import_module(module_name),function_name)
+    return fn(frame,target,xcols,horizon,future_covariates=future_covariates)
+
 def _moirai2(frame,target,horizon):
     # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
     from uni2ts.model.moirai2 import Moirai2Forecast,Moirai2Module
