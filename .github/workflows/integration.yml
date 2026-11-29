@@ -11,8 +11,6 @@ on:
       - "Dockerfile"
       - "docker-compose.yml"
       - "requirements-enterprise.txt"
-      - "tests/**"
-      - "requirements-enterprise.txt"
       - ".github/workflows/integration.yml"
 
 jobs:
