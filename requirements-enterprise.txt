@@ -1,4 +1,3 @@
-# Core web/runtime
 -r requirements.txt
 langgraph>=1.0
 langgraph-checkpoint-postgres>=3.0
@@ -6,9 +5,7 @@ psycopg[binary,pool]>=3.2
 sqlalchemy>=2.0
 plotly>=5.24
 shap>=0.46
-# Foundation model adapters (install only on GPU/model-serving workers)
 chronos-forecasting>=2.3
-# Moirai: install Salesforce uni2ts from its official repository:
-# pip install "uni2ts[notebook] @ git+https://github.com/SalesforceAIResearch/uni2ts.git"
-# TimesFM 3: use the official Google repository and follow its supported backend install.
-# Note: self-hosted TimesFM 3 weights are non-commercial; use an authorized Google Cloud service for commercial workloads.
+# Install Salesforce uni2ts from its official repository for Moirai.
+# Install TimesFM 3 according to Google's official backend-specific instructions.
+# Self-hosted TimesFM 3 checkpoint weights are non-commercial; see docs/ENTERPRISE_UPGRADE.md.
