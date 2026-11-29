@@ -9,6 +9,9 @@ from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
 from .experiment_store import list_experiments, get_experiment
 from .visualization import forecast_chart, explainability_chart, forecast_csv
 from .future_covariates import validate_future_covariates
+from .security import require_roles
+from .monitoring import metrics_response
+from .enterprise_graph import cancel_workflow
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -27,7 +30,7 @@ MODEL_OPTIONS=[
 ]
 
 @app.get("/",response_class=HTMLResponse)
-def home(request:Request):
+def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
 
 @app.get("/health")
@@ -35,7 +38,7 @@ def health():
     return {"status":"ok","checkpoint_backend":"postgresql","workflow":"langgraph"}
 
 @app.post("/upload",response_class=HTMLResponse)
-async def upload(request:Request,file:UploadFile=File(...)):
+async def upload(request:Request,file:UploadFile=File(...),user=Depends(require_roles("operator"))):
     if not file.filename.lower().endswith(".csv"): raise HTTPException(400,"Please upload a CSV file.")
     content=await file.read()
     if len(content)>100*1024*1024: raise HTTPException(413,"CSV exceeds the 100 MB upload limit.")
@@ -50,7 +53,7 @@ async def upload(request:Request,file:UploadFile=File(...)):
 async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
                regressors:list[str]=Form([]),models:list[str]=Form(["histgb"]),
                frequency:str=Form("D"),horizon:int=Form(7),
-               future_covariates:UploadFile|None=File(None)):
+               future_covariates:UploadFile|None=File(None),user=Depends(require_roles("operator"))):
     p=Path(path).resolve()
     if UPLOAD.resolve() not in p.parents or not p.exists(): raise HTTPException(400,"Invalid uploaded dataset path.")
     if target in regressors or timestamp_col in regressors: raise HTTPException(400,"Target/timestamp cannot be selected as regressors.")
@@ -80,7 +83,7 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.get("/jobs/{job}",response_class=HTMLResponse)
-def job_page(request:Request,job:str):
+def job_page(request:Request,job:str,user=Depends(require_roles("viewer","operator","reviewer"))):
     try:
         snap=workflow_snapshot(job)
         state=snap["values"]; pending=snap["interrupt"]
@@ -108,7 +111,7 @@ def job_page(request:Request,job:str):
         "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"],"progress":progress,"message":message})
 
 @app.post("/jobs/{job}/approve")
-def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str=Form("")):
+def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str=Form(""),user=Depends(require_roles("reviewer"))):
     if decision not in ("approve","reject"): raise HTTPException(400,"Invalid decision.")
     try:
         snap=workflow_snapshot(job)
@@ -123,11 +126,11 @@ def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.get("/history",response_class=HTMLResponse)
-def history(request:Request):
+def history(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse("history.html",{"request":request,"experiments":list_experiments(100)})
 
 @app.get("/jobs/{job}/forecast.csv")
-def download_forecast(job:str):
+def download_forecast(job:str,user=Depends(require_roles("viewer","operator","reviewer"))):
     exp=get_experiment(job)
     if not exp: raise HTTPException(404,"Experiment not found.")
     if exp["status"]!="completed": raise HTTPException(409,"Forecast has not been approved.")
@@ -135,3 +138,16 @@ def download_forecast(job:str):
     df=forecast_csv(state["prepared_path"],state["target"],state["model_results"],state["approved_model"])
     return StreamingResponse(iter([df.to_csv(index=False)]),media_type="text/csv",
                              headers={"Content-Disposition":f'attachment; filename="{job}_forecast.csv"'})
+
+
+@app.post("/jobs/{job}/cancel")
+def cancel_job(job:str,user=Depends(require_roles("operator"))):
+    try: cancel_workflow(job)
+    except KeyError: raise HTTPException(404,"Job not found.")
+    except ValueError as exc: raise HTTPException(409,str(exc))
+    return RedirectResponse(f"/jobs/{job}",status_code=303)
+
+@app.get("/metrics")
+def metrics():
+    # Restrict this endpoint at the ingress/network layer to monitoring infrastructure.
+    return metrics_response()
