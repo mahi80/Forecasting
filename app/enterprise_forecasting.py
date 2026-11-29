@@ -71,7 +71,7 @@ def _quantile_band(point,residuals):
     lo,hi=np.quantile(np.asarray(residuals,dtype=float),[.1,.9])
     return (np.asarray(point)+lo).tolist(),(np.asarray(point)+hi).tolist()
 
-def _tree_forecast(frame,target,xcols,name,horizon):
+def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
     z=_features(frame,target,xcols); cut=int(len(z)*.8)
     tr,te=z.iloc[:cut],z.iloc[cut:]
     if len(te)<5: raise ValueError("Insufficient holdout rows for time-ordered evaluation.")
@@ -85,13 +85,13 @@ def _tree_forecast(frame,target,xcols,name,horizon):
         for lag in [1,2,3,7,14]:
             row[f"{target}_lag{lag}"]=float(history[target].iloc[-lag]) if len(history)>=lag else float(history[target].iloc[-1])
         for c in xcols:
-            row[f"{c}_now"]=float(history[c].iloc[-1]); row[f"{c}_lag1"]=float(history[c].iloc[-1])
+            row[f"{c}_now"]=float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1]); row[f"{c}_lag1"]=float(history[c].iloc[-1])
         row["rolling_mean_7"]=float(history[target].tail(7).mean())
         row["rolling_std_7"]=float(history[target].tail(7).std() or 0)
         nxt=history.index[-1]+(history.index[-1]-history.index[-2])
         row["dow"]=nxt.dayofweek; row["month"]=nxt.month
         val=float(model.predict(pd.DataFrame([row]))[0]); future.append(val)
-        new={c:float(history[c].iloc[-1]) for c in xcols}; new[target]=val
+        new={c:(float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1])) for c in xcols}; new[target]=val
         history.loc[nxt]=new
     lower,upper=_quantile_band(future,residual)
     shap_values=[]
@@ -115,7 +115,7 @@ def _tree_forecast(frame,target,xcols,name,horizon):
             "validation_dates":[str(x) for x in te.index],"interval_method":"Empirical chronological holdout residual quantiles (80% nominal band; validate coverage).",
             "covariate_assumption":"Future independent variables are carried forward from their last observed values. Supply future covariate inputs for a production scenario forecast."}
 
-def _chronos2(frame,target,xcols,horizon):
+def _chronos2(frame,target,xcols,horizon,future_covariates=None):
     from chronos import Chronos2Pipeline
     import torch
     device=os.getenv("FORECAST_DEVICE","auto")
@@ -123,6 +123,14 @@ def _chronos2(frame,target,xcols,horizon):
     df=frame.reset_index().rename(columns={frame.index.name or "index":"timestamp"})
     if "timestamp" not in df.columns: df=df.rename(columns={df.columns[0]:"timestamp"})
     df.insert(0,"item_id","series_1")
+    if future_covariates is not None:
+        freq=pd.infer_freq(frame.index)
+        if not freq: raise ValueError("Cannot infer timestamp frequency for Chronos-2 future covariates.")
+        future=future_covariates.copy()
+        future.insert(0,"timestamp",pd.date_range(frame.index[-1],periods=horizon+1,freq=freq)[1:])
+        future.insert(0,"item_id","series_1")
+        future[target]=np.nan
+        df=pd.concat([df,future],ignore_index=True)
     pred=pipe.predict_df(df,id_column="item_id",timestamp_column="timestamp",target=target,
                          prediction_length=horizon,quantile_levels=QUANTILES,freq=None)
     row=pred[pred["target_name"]==target] if "target_name" in pred.columns else pred
@@ -132,7 +140,7 @@ def _chronos2(frame,target,xcols,horizon):
             "interval_method":"Chronos-2 native 10th/90th quantiles",
             "covariate_assumption":"Selected regressors are supplied as past-only covariates in the Chronos-2 long-format input."}
 
-def _timesfm3(frame,target,xcols,horizon):
+def _timesfm3(frame,target,xcols,horizon,future_covariates=None):
     if os.getenv("TIMESFM3_NONCOMMERCIAL_ACK", "").lower() not in ("1", "true", "yes"):
         raise RuntimeError("TimesFM 3 self-hosted weights are non-commercial. Set TIMESFM3_NONCOMMERCIAL_ACK=true only for eligible non-commercial evaluation; use an authorized Google Cloud endpoint for commercial workloads.")
     import numpy as np
@@ -144,6 +152,8 @@ def _timesfm3(frame,target,xcols,horizon):
     cov=frame[xcols].to_numpy(dtype=np.float32).T if xcols else None
     kwargs={"contexts":[y],"horizon":horizon,"return_quantiles":True,"use_symmetric_averaging":False}
     if cov is not None: kwargs["past_only_covariates"]=[cov]
+    if future_covariates is not None and xcols:
+        kwargs["future_covariates"]=[future_covariates[xcols].to_numpy(dtype=np.float32).T]
     out=list(model.predict_batch(**kwargs))[0]
     forecast=np.asarray(out.forecast)[0].astype(float).tolist()
     q=np.asarray(out.quantiles)[0]
