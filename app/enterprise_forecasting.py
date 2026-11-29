@@ -249,7 +249,7 @@ def _custom_adapter(name,frame,target,xcols,horizon,future_covariates=None):
 def _moirai2(frame,target,horizon):
     # Moirai 2.0 is univariate; its public forecast API returns quantiles [batch, quantile, horizon].
     from uni2ts.model.moirai2 import Moirai2Forecast,Moirai2Module
-    ckpt=os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small")
+    ckpt=os.getenv("MOIRAI2_CHECKPOINT",os.getenv("MOIRAI_CHECKPOINT","Salesforce/moirai-2.0-R-small"))
     module=Moirai2Module.from_pretrained(ckpt)
     model=Moirai2Forecast(module=module,prediction_length=horizon,context_length=min(4000,len(frame)),
                           target_dim=1,feat_dynamic_real_dim=0,past_feat_dynamic_real_dim=0)
