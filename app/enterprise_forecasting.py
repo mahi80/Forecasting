@@ -113,7 +113,7 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
             "forecast":future,"lower":lower,"upper":upper,"explainability":shap_values,
             "validation_actual":te.target.tolist(),"validation_predicted":pred.tolist(),
             "validation_dates":[str(x) for x in te.index],"interval_method":"Empirical chronological holdout residual quantiles (80% nominal band; validate coverage).",
-            "covariate_assumption":"Future independent variables are carried forward from their last observed values. Supply future covariate inputs for a production scenario forecast."}
+            "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
 
 def _chronos2(frame,target,xcols,horizon,future_covariates=None):
     from chronos import Chronos2Pipeline
@@ -168,7 +168,7 @@ def _moirai2(frame,target,horizon):
     module=Moirai2Module.from_pretrained(ckpt)
     model=Moirai2Forecast(module=module,prediction_length=horizon,context_length=min(4000,len(frame)),
                           target_dim=1,feat_dynamic_real_dim=0,past_feat_dynamic_real_dim=0)
-    values=frame[target].to_numpy(dtype=np.float32)
+    values=frame[target].to_numpy(dtype=np.float32).reshape(-1,1)
     output=model.predict([values])
     arr=output.detach().cpu().numpy() if hasattr(output,"detach") else np.asarray(output)
     if arr.ndim == 4:
