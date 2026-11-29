@@ -4,7 +4,11 @@ import json, os, uuid
 os.environ.setdefault('LANGGRAPH_STRICT_MSGPACK', 'true')
 from pathlib import Path
 from typing import Any, TypedDict
-from concurrent.futures import ThreadPoolExecutor
+import time
+from .job_queue import celery_app
+from .object_store import store_artifact
+from .model_registry import model_manifest
+from .monitoring import JOB_FAILED,JOB_CANCELLED,JOB_DURATION,logger
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -59,17 +63,28 @@ def _review_champion(state: ForecastState):
     selected = answer.get("approved_model") or state.get("champion")
     return {"status":"completed","approved_model":selected,"approval_notes":notes}
 
+class JobCancelled(Exception): pass
+
+def _check_cancelled(job_id):
+    row=get_experiment(job_id)
+    if row and row.get("status") in ("cancel_requested","cancelled"):
+        raise JobCancelled(f"Job {job_id} was cancelled.")
+
 def _profile(state: ForecastState):
+    _check_cancelled(state["job_id"])
     profile, diagnostics = profile_and_diagnose(state["file_path"], state["timestamp_col"],
                                                 [state["target"]] + state.get("regressors", []))
     return {"profile":profile,"diagnostics":diagnostics,"status":"awaiting_approval"}
 
 def _preprocess(state: ForecastState):
+    _check_cancelled(state["job_id"])
     path = preprocess_dataset(state["file_path"], state["timestamp_col"], state["target"],
                               state.get("regressors", []), state.get("frequency","D"))
     return {"prepared_path":path,"status":"awaiting_approval"}
 
 def _train(state: ForecastState):
+    _check_cancelled(state["job_id"])
+    started=time.monotonic()
     def report(done, total, model_name):
         progress = 52 + int(35 * done / max(total, 1))
         upsert_experiment(state["job_id"], state.get("file_path",""), "running",
@@ -80,16 +95,26 @@ def _train(state: ForecastState):
                              state.get("models", []), int(state["horizon"]), state.get("frequency","D"),
                              progress_callback=report,
                              future_covariates_path=state.get("future_covariates_path"))
+    for result in results:
+        result["provenance"]=model_manifest(result.get("model","unknown"),{"horizon":state["horizon"],"frequency":state.get("frequency")})
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
         errors = "; ".join([str(r.get("model")) + ": " + str(r.get("error", "no forecast")) for r in results])
         raise RuntimeError("No selected model produced a forecast. Check model extras and worker logs. " + errors)
     valid = [r for r in forecastable if r.get("rmse") is not None]
     champion = min(valid, key=lambda r:r["rmse"])["model"] if valid else forecastable[0]["model"]
+    JOB_DURATION.observe(time.monotonic()-started)
     return {"model_results":results,"champion":champion,"status":"awaiting_approval"}
 
 def _persist(state: ForecastState):
+    _check_cancelled(state["job_id"])
+    artifact_dir=Path("data/experiments")/state["job_id"]
+    artifact_dir.mkdir(parents=True,exist_ok=True)
+    result_file=artifact_dir/"forecast_results.json"
+    result_file.write_text(json.dumps({"results":state.get("model_results",[]),"approved_model":state.get("approved_model"),"champion":state.get("champion")},default=str,indent=2))
+    artifact_manifest=store_artifact(result_file,state["job_id"],"forecast-results",{"approved_model":state.get("approved_model"),"champion":state.get("champion")})
     payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target","future_covariates_path"]}
+    payload["artifact"]=artifact_manifest
     upsert_experiment(state["job_id"], state.get("file_path",""), "completed", payload)
     return {"status":"completed"}
 
@@ -121,7 +146,6 @@ def build_forecast_graph(checkpointer):
     g.add_edge("persist",END); g.add_edge("rejected",END)
     return g.compile(checkpointer=checkpointer)
 
-POOL=ThreadPoolExecutor(max_workers=3)
 def _db_url():
     url=os.getenv("CHECKPOINT_DATABASE_URL")
     if not url: raise RuntimeError("CHECKPOINT_DATABASE_URL is required. Configure PostgreSQL; no in-memory fallback is used.")
@@ -135,8 +159,14 @@ def _run_initial(state: ForecastState):
             graph=build_forecast_graph(saver)
             graph.invoke(state,config=config)
         _sync_status(job)
+    except JobCancelled:
+        JOB_CANCELLED.inc()
+        upsert_experiment(job,state.get("file_path",""),"cancelled",{"message":"Cancelled by operator."})
     except Exception as exc:
+        JOB_FAILED.inc()
         upsert_experiment(job,state.get("file_path",""),"failed",{"error":f"{type(exc).__name__}: {exc}"})
+        logger.exception("Forecast job failed: %s",job)
+        raise
 
 def _run_resume(job_id: str, answer: dict):
     config={"configurable":{"thread_id":job_id}}
@@ -145,8 +175,14 @@ def _run_resume(job_id: str, answer: dict):
             graph=build_forecast_graph(saver)
             graph.invoke(Command(resume=answer),config=config)
         _sync_status(job_id)
+    except JobCancelled:
+        JOB_CANCELLED.inc()
+        upsert_experiment(job_id,"","cancelled",{"message":"Cancelled by operator."})
     except Exception as exc:
+        JOB_FAILED.inc()
         upsert_experiment(job_id,"","failed",{"error":f"{type(exc).__name__}: {exc}"})
+        logger.exception("Forecast resume failed: %s",job_id)
+        raise
 
 def _sync_status(job_id):
     config={"configurable":{"thread_id":job_id}}
@@ -169,12 +205,23 @@ def _sync_status(job_id):
 def start_workflow(state: ForecastState):
     job=state["job_id"]
     upsert_experiment(job,state["file_path"],"queued",{"target":state["target"],"models":state["models"]})
-    POOL.submit(_run_initial,state)
+    from .job_tasks import run_initial
+    run_initial.apply_async(args=[state],task_id=f"forecast-{job}")
     return job
 
 def resume_workflow(job_id: str, approved: bool, notes: str="", approved_model: str|None=None):
     answer={"approved":approved,"notes":notes,"approved_model":approved_model}
-    POOL.submit(_run_resume,job_id,answer)
+    from .job_tasks import resume
+    resume.apply_async(args=[job_id,answer],task_id=f"resume-{job_id}-{uuid.uuid4().hex[:8]}")
+
+def cancel_workflow(job_id: str):
+    row=get_experiment(job_id)
+    if not row: raise KeyError(job_id)
+    if row.get("status") in ("completed","rejected","cancelled"):
+        raise ValueError("A terminal job cannot be cancelled.")
+    upsert_experiment(job_id,row.get("file_path",""),"cancel_requested",{**row.get("payload",{}),"message":"Cancellation requested"})
+    celery_app.control.revoke(f"forecast-{job_id}",terminate=True,signal="SIGTERM")
+    return True
 
 def workflow_snapshot(job_id: str):
     config={"configurable":{"thread_id":job_id}}
