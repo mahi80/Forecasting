@@ -8,6 +8,10 @@ on:
     paths:
       - "app/**"
       - "tests/**"
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "requirements-enterprise.txt"
+      - "tests/**"
       - "requirements-enterprise.txt"
       - ".github/workflows/integration.yml"
 
@@ -37,7 +41,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements-enterprise.txt pytest
-      - run: pytest -q tests/test_future_covariates.py tests/test_rolling_backtest.py tests/test_enterprise_graph.py tests/integration/test_postgres_checkpoint.py
+      - run: pytest -q tests/test_future_covariates.py tests/test_rolling_backtest.py tests/test_enterprise_graph.py tests/test_leakage_guards.py tests/test_walk_forward.py tests/integration/test_postgres_checkpoint.py
 
   gpu-model-checkpoints:
     # Configure a self-hosted runner with these labels and preinstalled model extras/checkpoints.
