@@ -62,9 +62,15 @@ def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(..
 
 @app.get("/jobs/{job}",response_class=HTMLResponse)
 def job_page(request:Request,job:str):
-    try: snap=workflow_snapshot(job)
-    except Exception as exc: raise HTTPException(404,f"Job/checkpoint not found: {exc}")
-    state=snap["values"]; pending=snap["interrupt"]
+    try:
+        snap=workflow_snapshot(job)
+        state=snap["values"]; pending=snap["interrupt"]
+    except Exception as exc:
+        # A just-created job may be queued before its first PostgreSQL checkpoint.
+        exp=get_experiment(job)
+        if not exp: raise HTTPException(404,f"Job/checkpoint not found: {exc}")
+        state={"status":exp["status"],**exp["payload"]}
+        pending=None
     chart_html=None; shap_html=None
     if state.get("model_results") and state.get("prepared_path"):
         chart_html=forecast_chart(state["prepared_path"],state["target"],state["model_results"],state.get("approved_model") or state.get("champion"))
