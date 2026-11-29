@@ -184,18 +184,56 @@ def _moirai2(frame,target,horizon):
             "interval_method":"Moirai-2 native quantile forecast",
             "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
 
-def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None):
+def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapter=None):
+    """Expanding-window validation and empirical residual calibration."""
+    if adapter is None:
+        adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
+                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h)}[model_name]
+    n=len(frame)
+    count=min(int(folds),max(1,(n-30)//max(1,horizon)))
+    origins=[n-horizon*(count-i) for i in range(count)]
+    actual=[]; predicted=[]; base_lo=[]; base_hi=[]
+    for cut in origins:
+        history=frame.iloc[:cut]
+        truth=frame[target].iloc[cut:cut+horizon].to_numpy(dtype=float)
+        if len(truth)!=horizon: continue
+        future_x=frame[xcols].iloc[cut:cut+horizon].copy() if xcols else None
+        output=adapter(history,target,xcols,horizon,future_covariates=future_x)
+        pred=np.asarray(output["forecast"],dtype=float)[:horizon]
+        if len(pred)!=horizon: continue
+        actual.extend(truth.tolist()); predicted.extend(pred.tolist())
+        if output.get("lower") is not None and output.get("upper") is not None:
+            base_lo.extend(np.asarray(output["lower"],dtype=float)[:horizon].tolist())
+            base_hi.extend(np.asarray(output["upper"],dtype=float)[:horizon].tolist())
+    if not actual: raise ValueError("Rolling-origin backtest produced no valid folds.")
+    residual=np.asarray(actual)-np.asarray(predicted)
+    qlo,qhi=np.quantile(residual,[.1,.9])
+    calibrated_lo=np.asarray(predicted)+qlo; calibrated_hi=np.asarray(predicted)+qhi
+    base_coverage=(float(np.mean((np.asarray(actual)>=base_lo)&(np.asarray(actual)<=base_hi)))
+                   if len(base_lo)==len(actual) and len(base_hi)==len(actual) else None)
+    return {"folds":len(origins),"observations":len(actual),
+            "mae":float(mean_absolute_error(actual,predicted)),
+            "rmse":float(np.sqrt(mean_squared_error(actual,predicted))),
+            "residual_q10":float(qlo),"residual_q90":float(qhi),
+            "base_interval_coverage":base_coverage,
+            "calibrated_interval_coverage":float(np.mean((np.asarray(actual)>=calibrated_lo)&(np.asarray(actual)<=calibrated_hi)))}
+
+def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None,future_covariates_path=None):
     frame=pd.read_csv(path,index_col=0,parse_dates=True)
+    future_covariates=None
+    if future_covariates_path:
+        future_covariates=pd.read_csv(future_covariates_path,index_col=0,parse_dates=True)[xcols]
+        if len(future_covariates)!=horizon: raise ValueError("Future covariate rows must equal forecast horizon.")
     results=[]
     for name in models:
         try:
             if name in {"histgb","catboost","xgboost","lightgbm"}:
-                result=_tree_forecast(frame,target,xcols,name,horizon)
+                result=_tree_forecast(frame,target,xcols,name,horizon,future_covariates)
             elif name=="chronos2":
-                result=_chronos2(frame,target,xcols,horizon)
+                result=_chronos2(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None,"validation_note":"Foundation model zero-shot forecast; add rolling-origin benchmark runs for apples-to-apples scoring."})
             elif name=="timesfm3":
-                result=_timesfm3(frame,target,xcols,horizon)
+                result=_timesfm3(frame,target,xcols,horizon,future_covariates)
                 result.update({"mae":None,"rmse":None,"mape":None,"validation_note":"Foundation model zero-shot forecast; add rolling-origin benchmark runs for apples-to-apples scoring."})
             elif name=="moirai2":
                 result=_moirai2(frame,target,horizon)
