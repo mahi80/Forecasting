@@ -17,6 +17,7 @@ class ForecastState(TypedDict, total=False):
     timestamp_col: str
     target: str
     regressors: list[str]
+    future_covariates_path: str | None
     frequency: str
     horizon: int
     models: list[str]
@@ -77,7 +78,8 @@ def _train(state: ForecastState):
                            "models_completed":done,"models_total":total})
     results = run_benchmarks(state["prepared_path"], state["target"], state.get("regressors", []),
                              state.get("models", []), int(state["horizon"]), state.get("frequency","D"),
-                             progress_callback=report)
+                             progress_callback=report,
+                             future_covariates_path=state.get("future_covariates_path"))
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
         errors = "; ".join([str(r.get("model")) + ": " + str(r.get("error", "no forecast")) for r in results])
@@ -87,7 +89,7 @@ def _train(state: ForecastState):
     return {"model_results":results,"champion":champion,"status":"awaiting_approval"}
 
 def _persist(state: ForecastState):
-    payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target"]}
+    payload = {k:state.get(k) for k in ["profile","diagnostics","model_results","champion","approved_model","approval_notes","horizon","target","future_covariates_path"]}
     upsert_experiment(state["job_id"], state.get("file_path",""), "completed", payload)
     return {"status":"completed"}
 
