@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 COPY requirements-enterprise.txt requirements-enterprise.txt
 RUN pip install --no-cache-dir -r requirements-enterprise.txt
 COPY . .
-RUN mkdir -p data/uploads data/experiments data/artifacts
+RUN useradd --create-home --uid 10001 forecast && mkdir -p data/uploads data/experiments data/artifacts && chown -R forecast:forecast /app
+USER forecast
 EXPOSE 8000
 CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
