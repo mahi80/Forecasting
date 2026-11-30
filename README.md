@@ -1,11 +1,11 @@
 # Multivariate Forecasting Workbench
 
 <p align="center">
-  <a href="docs/assets/forecasting-workbench-demo.mp4">
+  <a href="https://cdn.jsdelivr.net/gh/mahi80/Forecasting@main/docs/assets/forecasting-workbench-demo.mp4">
     <img src="docs/assets/forecasting-workbench-preview.gif" alt="Forecasting Workbench walkthrough preview" width="100%">
   </a>
   <br>
-  <a href="docs/assets/forecasting-workbench-demo.mp4"><b>▶ Watch the 90-second narrated walkthrough (MP4 with voiceover)</b></a>
+  <a href="https://cdn.jsdelivr.net/gh/mahi80/Forecasting@main/docs/assets/forecasting-workbench-demo.mp4"><b>▶ Watch the 90-second narrated walkthrough (MP4 with voiceover)</b></a>
 </p>
 
 A FastAPI + HTMX starter for guided multivariate time-series experiments. Upload a CSV, choose a timestamp, target and independent variables, inspect stationarity diagnostics, and approve workflow stages in the browser.
