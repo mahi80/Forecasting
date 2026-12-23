@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from demos.healthcare.generate_synthetic_data import generate
+from .security import require_roles
 
 router = APIRouter()
 
@@ -22,8 +23,6 @@ def build_simulator_payload(horizon: int = 14) -> dict:
     frame["date"] = pd.date_range(end=today - pd.Timedelta(days=1), periods=len(frame), freq="D")
     frame = frame.sort_values("date").reset_index(drop=True)
 
-    # One-week seasonal reference residuals provide a transparent empirical
-    # calibration distribution for the synthetic demonstration.
     residuals = (frame["attended_visits"] - frame["attended_visits"].shift(7)).dropna().tail(180)
     offsets = np.quantile(residuals.to_numpy(dtype=float), [0.50, 0.80, 0.95])
     recent = frame.tail(28)
@@ -38,7 +37,6 @@ def build_simulator_payload(horizon: int = 14) -> dict:
         values = np.maximum(0, baseline + offsets)
         p50, p80, p95 = sorted(float(v) for v in values)
         weekday = target_date.dayofweek
-        operating_hours = 6.0 if weekday >= 5 else 9.0
         forecasts.append({
             "date": target_date.strftime("%Y-%m-%d"),
             "weekday": target_date.strftime("%a"),
@@ -47,7 +45,7 @@ def build_simulator_payload(horizon: int = 14) -> dict:
             "p80": round(p80, 1),
             "p95": round(p95, 1),
             "duration_hours": round(duration, 2),
-            "operating_hours": operating_hours,
+            "operating_hours": 6.0 if weekday >= 5 else 9.0,
         })
     return {
         "data_label": "Synthetic demonstration data",
@@ -62,5 +60,5 @@ def build_simulator_payload(horizon: int = 14) -> dict:
 
 
 @router.get("/api/healthcare-simulator")
-def healthcare_simulator_data():
+def healthcare_simulator_data(user=Depends(require_roles("viewer", "operator", "reviewer"))):
     return build_simulator_payload()
