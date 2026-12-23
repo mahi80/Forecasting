@@ -16,12 +16,14 @@ from functools import lru_cache
 import tempfile
 from demos.healthcare.generate_synthetic_data import generate as generate_healthcare_data
 from demos.healthcare.run_demo import run as run_healthcare_demo
+from .healthcare_simulator import router as healthcare_simulator_router
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
 app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
+app.include_router(healthcare_simulator_router)
 
 MODEL_OPTIONS=[
  {"id":"histgb","label":"Histogram Gradient Boosting","kind":"ML baseline"},
@@ -45,6 +47,11 @@ def home(request:Request,user=Depends(require_roles("viewer","operator","reviewe
 @app.get("/healthcare-demo",response_class=HTMLResponse)
 def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse("healthcare_dashboard.html",{"request":request})
+
+
+@app.get("/healthcare-simulator",response_class=HTMLResponse)
+def healthcare_simulator_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
+    return templates.TemplateResponse("healthcare_simulator.html",{"request":request})
 
 
 @lru_cache(maxsize=1)
