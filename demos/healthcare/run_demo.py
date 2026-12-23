@@ -26,6 +26,12 @@ def add_features(frame: pd.DataFrame) -> pd.DataFrame:
             data[f"{target}_lag_{lag}"] = data[target].shift(lag)
         data[f"{target}_roll7"] = data[target].shift(1).rolling(7).mean()
         data[f"{target}_roll28"] = data[target].shift(1).rolling(28).mean()
+    # Operational measurements are lagged: same-day cancellations, duration
+    # and staffing may not be known at forecast issuance time.
+    for covariate in COVARIATES:
+        if covariate not in {"day_of_week", "is_holiday"}:
+            for lag in (1, 7, 14):
+                data[f"{covariate}_lag_{lag}"] = data[covariate].shift(lag)
     return data.dropna().reset_index(drop=True)
 
 
@@ -50,7 +56,7 @@ def run(input_path: Path, output_dir: Path, horizon: int = 14) -> dict:
     results = {}
     predictions = {}
     for target in TARGETS:
-        feature_cols = [c for c in featured.columns if c not in {"date", *TARGETS}]
+        feature_cols = [c for c in featured.columns if c not in {"date", *TARGETS, *COVARIATES}]
         model = HistGradientBoostingRegressor(max_iter=180, learning_rate=0.06, max_leaf_nodes=15, l2_regularization=1.0, random_state=42)
         model.fit(train[feature_cols], train[target])
         pred = np.maximum(0, model.predict(test[feature_cols]))
