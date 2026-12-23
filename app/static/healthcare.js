@@ -14,7 +14,7 @@
     if(demandChart)demandChart.destroy();
     demandChart=new Chart(ctx,{type:"line",data:{labels,datasets:[
       {label:"Observed appointments",data:observed,borderColor:palette.teal,backgroundColor:"rgba(72,224,192,.09)",fill:true,borderWidth:2,pointRadius:0,pointHoverRadius:4,tension:.34},
-      {label:"Forecast appointments",data:forecast,borderColor:palette.violet,backgroundColor:"rgba(183,160,255,.05)",fill:false,borderWidth:2,borderDash:[5,5],pointRadius:future.map(()=>3).map((v,i)=>i===0?0:v),pointHoverRadius:5,tension:.32,spanGaps:false}
+      {label:"Forecast appointments",data:forecast,borderColor:palette.violet,backgroundColor:"rgba(183,160,255,.05)",fill:false,borderWidth:2,borderDash:[5,5],pointRadius:0,pointHoverRadius:4,tension:.32,spanGaps:false}
     ]},options:{...common,plugins:{...common.plugins,tooltip:{...common.plugins.tooltip,callbacks:{label:(c)=>c.dataset.label+": "+fmt(c.parsed.y)}}},scales:{...common.scales,y:{...common.scales.y,title:{display:true,text:"Appointments",color:palette.tick,font:{size:9}}}}}});
   }
   function renderCapacity(days) {
