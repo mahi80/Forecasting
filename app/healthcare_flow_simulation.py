@@ -38,7 +38,17 @@ def _simulate_replication(
         cancellations = int(rng.binomial(scheduled_patients, 0.03))
         no_shows = int(rng.binomial(max(0, scheduled_patients - cancellations), 0.06))
         expected_patients = max(0, scheduled_patients - cancellations - no_shows)
-        arrivals = np.sort(rng.uniform(0, open_hours, expected_patients))
+        # Realistic-shaped but explicitly synthetic appointment pattern: morning
+        # and afternoon arrival waves with a small background component.
+        wave = rng.choice([0, 1, 2], size=expected_patients, p=[0.48, 0.37, 0.15])
+        centres = np.asarray([open_hours * 0.22, open_hours * 0.66, open_hours * 0.48])
+        spreads = np.asarray([max(0.35, open_hours * 0.10), max(0.35, open_hours * 0.12), max(0.5, open_hours * 0.24)])
+        arrivals = np.clip(rng.normal(centres[wave], spreads[wave]), 0, open_hours)
+        arrivals.sort()
+        # Illustrative treatment-complexity mix. Multipliers are normalised so
+        # the overall expected duration remains close to the configured mean.
+        complexity = rng.choice([0, 1, 2], size=expected_patients, p=[0.34, 0.43, 0.23])
+        complexity_multiplier = np.asarray([0.58, 1.0, 1.62])[complexity] / (0.34 * 0.58 + 0.43 + 0.23 * 1.62)
         chair_free = [0.0] * max(1, chairs)
         nurse_free = [0.0] * max(1, nurses)
         pharmacy_free = [0.0] * max(1, pharmacists)
@@ -55,7 +65,7 @@ def _simulate_replication(
         for patient_index, arrival in enumerate(arrivals):
             # Synthetic variability is deliberately explicit and configurable.
             assessment_duration = float(np.clip(rng.lognormal(math.log(0.22), 0.22), 0.10, 0.55))
-            prep_duration = float(np.clip(rng.lognormal(math.log(0.38), 0.30), 0.12, 1.20))
+            prep_duration = float(np.clip(rng.lognormal(math.log(0.28 + 0.10 * complexity[patient_index]), 0.25), 0.10, 1.35))
             treatment_duration = float(np.clip(
                 rng.lognormal(math.log(max(0.5, float(day["duration_hours"]) * duration_multiplier)), 0.28),
                 0.5, 6.0,
@@ -189,7 +199,7 @@ def build_flow_simulation(
 
     return {
         "data_label": "Synthetic discrete-event simulation",
-        "model": "Resource-constrained patient-flow DES",
+        "model": "Resource-constrained patient-flow DES with synthetic arrival waves and treatment-complexity mix",\n        "synthetic_profile": {\n            "arrival_pattern": "Morning and afternoon peaks plus background arrivals",\n            "treatment_mix": {"short": 0.34, "standard": 0.43, "extended": 0.23},\n            "cancellation_rate": 0.03, "no_show_rate_of_remaining": 0.06,\n            "provenance": "Designed illustrative assumptions; not estimated from a named facility or published facility dataset",\n        },
         "as_of": payload["as_of"],
         "assumptions": {
             "chairs": chair_count, "nurses": nurse_count, "pharmacists": pharmacy_count,
