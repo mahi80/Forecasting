@@ -26,40 +26,36 @@
 
   <main class="lp-main">
     <section class="lp-hero">
-      <div class="lp-eyebrow"><span class="lp-eyebrow-line"></span> MULTIVARIATE FORECASTING · CAPACITY INTELLIGENCE</div>
-      <h1>Forecast demand. <em>Plan capacity.</em><br>In one place.</h1>
-      <p class="lp-lede">Explore two interactive demonstrations below: a full human-in-the-loop multivariate forecasting workbench, and a healthcare capacity command centre built on reproducible synthetic infusion data.</p>
-      <div class="lp-cta">
-        <a class="lp-btn primary" href="#demos">Explore the demos</a>
-        <a class="lp-btn ghost" href="/healthcare-demo">Open healthcare demo ↗</a>
-        <a class="lp-btn ghost" href="/workbench">Open forecasting workbench ↗</a>
-      </div>
-      <ul class="lp-highlights">
-        <li><b>12</b><span>forecast adapters</span></li>
-        <li><b>3-stage</b><span>human approval workflow</span></li>
-        <li><b>h-step</b><span>rolling-origin backtests</span></li>
-        <li><b>100%</b><span>synthetic demo data</span></li>
-      </ul>
-    </section>
-
-    <section class="lp-section lp-video-section" id="walkthrough">
-      <div class="lp-section-head">
-        <div>
-          <span class="lp-kicker">WALKTHROUGH</span>
-          <h2>See it in motion</h2>
-          <p>A quick tour of the workbench and the capacity command centre.</p>
+      <div class="lp-hero-copy">
+        <div class="lp-eyebrow"><span class="lp-eyebrow-line"></span> MULTIVARIATE FORECASTING · CAPACITY INTELLIGENCE</div>
+        <h1>Forecast demand. <em>Plan capacity.</em><br>In one place.</h1>
+        <p class="lp-lede">Explore two interactive demonstrations below: a full human-in-the-loop multivariate forecasting workbench, and a healthcare capacity command centre built on reproducible synthetic infusion data.</p>
+        <div class="lp-cta">
+          <a class="lp-btn primary" href="#demos">Explore the demos</a>
+          <a class="lp-btn ghost" href="/healthcare-demo">Open healthcare demo ↗</a>
+          <a class="lp-btn ghost" href="/workbench">Open forecasting workbench ↗</a>
         </div>
+        <ul class="lp-highlights">
+          <li><b>12</b><span>forecast adapters</span></li>
+          <li><b>3-stage</b><span>human approval workflow</span></li>
+          <li><b>h-step</b><span>rolling-origin backtests</span></li>
+          <li><b>100%</b><span>synthetic demo data</span></li>
+        </ul>
       </div>
-      {% if video_url %}
-      <div class="lp-video-shell">
-        <video class="lp-video" controls muted autoplay loop playsinline preload="metadata" src="{{ video_url }}"></video>
+
+      <div class="lp-hero-media" id="walkthrough">
+        <div class="lp-hero-video-tag"><span class="lp-kicker">WALKTHROUGH</span> See it in motion</div>
+        {% if video_url %}
+        <div class="lp-video-shell">
+          <video class="lp-video" controls muted autoplay loop playsinline preload="metadata" src="{{ video_url }}"></video>
+        </div>
+        {% else %}
+        <div class="lp-video-placeholder">
+          <b>Walkthrough video coming soon</b>
+          <span>Drop an MP4 at <code>docs/assets/landing-demo.mp4</code> or set <code>LANDING_VIDEO</code>.</span>
+        </div>
+        {% endif %}
       </div>
-      {% else %}
-      <div class="lp-video-placeholder">
-        <b>Walkthrough video coming soon</b>
-        <span>Drop an MP4 at <code>docs/assets/landing-demo.mp4</code> or set <code>LANDING_VIDEO</code>.</span>
-      </div>
-      {% endif %}
     </section>
 
     <section class="lp-section" id="demos">
