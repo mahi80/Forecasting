@@ -199,6 +199,7 @@ def build_decision_intelligence(
     }
     return {
         "data_label": "Synthetic operational scenario",
+        "synthetic_profile": baseline.get("synthetic_profile", {}),
         "baseline": {
             "mean_wait_minutes": base_wait,
             "p90_wait_minutes": baseline["summary"]["p90_wait_minutes"],
