@@ -199,7 +199,8 @@ def build_flow_simulation(
 
     return {
         "data_label": "Synthetic discrete-event simulation",
-        "model": "Resource-constrained patient-flow DES with synthetic arrival waves and treatment-complexity mix",\n        "synthetic_profile": {\n            "arrival_pattern": "Morning and afternoon peaks plus background arrivals",\n            "treatment_mix": {"short": 0.34, "standard": 0.43, "extended": 0.23},\n            "cancellation_rate": 0.03, "no_show_rate_of_remaining": 0.06,\n            "provenance": "Designed illustrative assumptions; not estimated from a named facility or published facility dataset",\n        },
+        "model": "Resource-constrained patient-flow DES with synthetic arrival waves and treatment-complexity mix",
+        "synthetic_profile": {\n            "arrival_pattern": "Morning and afternoon peaks plus background arrivals",\n            "treatment_mix": {"short": 0.34, "standard": 0.43, "extended": 0.23},\n            "cancellation_rate": 0.03, "no_show_rate_of_remaining": 0.06,\n            "provenance": "Designed illustrative assumptions; not estimated from a named facility or published facility dataset",\n        },
         "as_of": payload["as_of"],
         "assumptions": {
             "chairs": chair_count, "nurses": nurse_count, "pharmacists": pharmacy_count,
