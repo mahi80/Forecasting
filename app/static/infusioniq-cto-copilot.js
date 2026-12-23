@@ -74,6 +74,7 @@
       $("copilot-payback").textContent = data.financial.estimated_payback_days===null?"Not achieved":fmt(data.financial.estimated_payback_days)+" days";
       $("copilot-costs").innerHTML = '<b>Illustrative financial assumptions · USD</b><ul>'+
         Object.entries(data.financial.assumptions).map(([key,value])=>'<li>'+key.replaceAll("_"," ")+': $'+fmt(value,0)+'</li>').join("")+'</ul><p>'+data.financial.note+'</p>';
+      $("copilot-profile").innerHTML = '<b>Synthetic workload profile</b><p>'+(data.synthetic_profile.arrival_pattern || "Configured synthetic arrivals")+'</p><p>Treatment mix: '+Object.entries(data.synthetic_profile.treatment_mix || {}).map(([k,v])=>k+" "+Math.round(v*100)+"%").join(" · ")+'</p><p>Cancellation rate: '+fmt(data.synthetic_profile.cancellation_rate*100,0)+'% · No-show rate of remaining: '+fmt(data.synthetic_profile.no_show_rate_of_remaining*100,0)+'%</p><p>'+(data.synthetic_profile.provenance || "Illustrative assumptions")+'</p>';
       $("copilot-validation").innerHTML = '<b>Model trust · '+data.model_trust.data_status+'</b><ul>'+
         data.model_trust.validation_required.map(item=>'<li>'+item+'</li>').join("")+'</ul><p>Seed '+data.model_trust.seed+' · '+data.model_trust.replications+' replications · reproducible: '+data.model_trust.reproducible+'</p>';
       setStatus("Analysis complete. Review the assumptions and ranked alternatives before treating any result as an operational proposal.");
