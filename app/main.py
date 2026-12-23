@@ -129,7 +129,11 @@ def healthcare_decision_intelligence(
         demand_multiplier=demand_multiplier, duration_multiplier=duration_multiplier,
         extra_operating_hours=extra_operating_hours, replications=replications,
         seed=seed, budget_per_day=budget_per_day,
-        cost_overrides={\n            "chair_hour": chair_hour_cost, "nurse_hour": nurse_hour_cost,\n            "pharmacy_station_hour": pharmacy_station_hour_cost,\n            "overtime_hour": overtime_hour_cost,\n            "contribution_per_completed_visit": contribution_per_visit,\n        },\n    )
+        cost_overrides={
+            "chair_hour": chair_hour_cost, "nurse_hour": nurse_hour_cost,
+            "pharmacy_station_hour": pharmacy_station_hour_cost,
+            "overtime_hour": overtime_hour_cost,\n            "contribution_per_completed_visit": contribution_per_visit,
+        },\n    )
 
 
 @app.get("/api/healthcare-demo")
