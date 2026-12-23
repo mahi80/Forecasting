@@ -12,6 +12,10 @@ from .future_covariates import validate_future_covariates
 from .security import require_roles
 from .monitoring import metrics_response
 from .enterprise_graph import cancel_workflow
+from functools import lru_cache
+import tempfile
+from demos.healthcare.generate_synthetic_data import generate as generate_healthcare_data
+from demos.healthcare.run_demo import run as run_healthcare_demo
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -37,6 +41,47 @@ MODEL_OPTIONS=[
 @app.get("/",response_class=HTMLResponse)
 def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
+
+@app.get("/healthcare-demo",response_class=HTMLResponse)
+def healthcare_demo_page(request:Request):
+    return templates.TemplateResponse("healthcare_dashboard.html",{"request":request})
+
+
+@lru_cache(maxsize=1)
+def _healthcare_demo_payload():
+    """Build a deterministic, synthetic-only showcase payload once per process."""
+    frame=generate_healthcare_data(days=900,seed=42)
+    # Keep the demo timeline current-looking without introducing real operational data.
+    frame["date"]=pd.date_range(end=pd.Timestamp.now(tz="UTC").normalize()-pd.Timedelta(days=1),
+                                periods=len(frame),freq="D").strftime("%Y-%m-%d")
+    with tempfile.TemporaryDirectory(prefix="healthcare-demo-") as tmp:
+        root=Path(tmp)
+        source=root/"synthetic_infusion_operations.csv"
+        output=root/"artifacts"
+        frame.to_csv(source,index=False)
+        metrics=run_healthcare_demo(source,output,horizon=14)
+        forecast=pd.read_csv(output/"forecast.csv")
+    history=frame.tail(42).copy()
+    history["utilization_percent"]=(history["chair_hours_used"]/history["available_chair_hours"].replace(0,pd.NA)*100).fillna(0).round(1)
+    recent_capacity=float(frame.tail(28)["available_chair_hours"].median())
+    forecast["capacity_reference_hours"]=round(recent_capacity,1)
+    forecast["utilization_percent"]=(forecast["chair_hours_used"]/recent_capacity*100).round(1)
+    return {
+        "data_label":"Synthetic demonstration data",
+        "as_of":str(frame["date"].iloc[-1]),
+        "history":history[["date","scheduled_appointments","attended_visits","chair_hours_used","available_chair_hours","staffed_chairs","utilization_percent"]].to_dict(orient="records"),
+        "forecast":forecast[["date","scheduled_appointments","attended_visits","chair_hours_used","capacity_reference_hours","utilization_percent"]].to_dict(orient="records"),
+        "metrics":metrics["metrics"],
+        "evaluation":metrics["evaluation"],
+        "forecast_method":"Weekday seasonal-naive reference",
+        "capacity_reference_hours":round(recent_capacity,1),
+    }
+
+
+@app.get("/api/healthcare-demo")
+def healthcare_demo_data(user=Depends(require_roles("viewer","operator","reviewer"))):
+    return _healthcare_demo_payload()
+
 
 @app.get("/health")
 def health():
