@@ -117,6 +117,7 @@ def healthcare_decision_intelligence(
     replications: int = 10,
     seed: int = 42,
     budget_per_day: float = 1800.0,
+    one_time_setup_cost: float = 5000.0,
     chair_hour_cost: float = 42.0,
     nurse_hour_cost: float = 48.0,
     pharmacy_station_hour_cost: float = 36.0,
@@ -128,7 +129,7 @@ def healthcare_decision_intelligence(
         chairs=chairs, nurses=nurses, pharmacists=pharmacists,
         demand_multiplier=demand_multiplier, duration_multiplier=duration_multiplier,
         extra_operating_hours=extra_operating_hours, replications=replications,
-        seed=seed, budget_per_day=budget_per_day,
+        seed=seed, budget_per_day=budget_per_day, one_time_setup_cost=one_time_setup_cost,
         cost_overrides={
             "chair_hour": chair_hour_cost, "nurse_hour": nurse_hour_cost,
             "pharmacy_station_hour": pharmacy_station_hour_cost,
