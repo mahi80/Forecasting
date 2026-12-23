@@ -78,10 +78,9 @@ Run the FastAPI application and open `/healthcare-demo` for the interactive comm
 **Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
 
 
-## Product walkthrough video
+## InfusionIQ product walkthrough
 
-A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
+A 66-second widescreen walkthrough of the healthcare capacity command centre, with open-source Piper narration and a restrained ambient soundtrack. The walkthrough uses synthetic demonstration data; it does not represent live clinical data or validated clinical predictions.
 
-<video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
+[Watch the InfusionIQ product walkthrough](https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4).
 
-[Open or play the forecasting workbench MP4](https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4).
