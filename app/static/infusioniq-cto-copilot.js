@@ -28,6 +28,11 @@
         extra_operating_hours:$("hours").value,
         replications:$("copilot-reps").value,
         budget_per_day:$("copilot-budget").value,
+        chair_hour_cost:$("cost-chair").value,
+        nurse_hour_cost:$("cost-nurse").value,
+        pharmacy_station_hour_cost:$("cost-pharmacy").value,
+        overtime_hour_cost:$("cost-overtime").value,
+        contribution_per_visit:$("cost-contribution").value,
         seed:"42"
       });
       const response = await fetch("/api/healthcare-decision-intelligence?"+params.toString(),{headers:{Accept:"application/json"}});
