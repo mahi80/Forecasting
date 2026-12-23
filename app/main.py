@@ -19,6 +19,7 @@ from functools import lru_cache
 import tempfile
 from demos.healthcare.generate_synthetic_data import generate as generate_healthcare_data
 from demos.healthcare.run_demo import run as run_healthcare_demo
+from demos.healthcare.connectors import get_connector_catalog
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -127,8 +128,8 @@ def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","op
 
 
 @lru_cache(maxsize=1)
-def _healthcare_demo_payload():
-    """Build a deterministic, synthetic-only showcase payload once per process."""
+def _healthcare_demo_bundle():
+    """Build deterministic synthetic dashboard, raw history and holdout detail once per process."""
     frame=generate_healthcare_data(days=900,seed=42)
     # Keep the demo timeline current-looking without introducing real operational data.
     frame["date"]=pd.date_range(end=pd.Timestamp.now(tz="UTC").normalize()-pd.Timedelta(days=1),
@@ -140,22 +141,29 @@ def _healthcare_demo_payload():
         frame.to_csv(source,index=False)
         metrics=run_healthcare_demo(source,output,horizon=14)
         forecast=pd.read_csv(output/"forecast.csv")
-    history=frame.tail(42).copy()
-    history["utilization_percent"]=(history["chair_hours_used"]/history["available_chair_hours"].replace(0,float("nan"))*100).fillna(0).round(1)
-    history["cancellation_rate_percent"]=(history["cancellations"]/history["scheduled_appointments"].replace(0,float("nan"))*100).fillna(0).round(1)
+        holdout=pd.read_csv(output/"holdout_predictions.csv")
+    raw=frame.copy()
+    raw["utilization_percent"]=(raw["chair_hours_used"]/raw["available_chair_hours"].replace(0,float("nan"))*100).fillna(0).round(1)
+    raw["cancellation_rate_percent"]=(raw["cancellations"]/raw["scheduled_appointments"].replace(0,float("nan"))*100).fillna(0).round(1)
+    raw["risk_level"]=np.select(
+        [raw["utilization_percent"]>=100,raw["utilization_percent"]>=90],
+        ["capacity_watch","high_utilization"],
+        default="within_reference",
+    )
+    raw_columns=["date","scheduled_appointments","attended_visits","cancellations","cancellation_rate_percent",
+                 "avg_duration_hours","oncology_share","staffed_chairs","available_chair_hours",
+                 "chair_hours_used","utilization_percent","risk_level"]
+    history=raw.tail(42)
     forecast_columns=["date","scheduled_appointments","attended_visits","cancellations","chair_hours_used",
                       "capacity_reference_hours","capacity_gap_hours","utilization_percent","risk_level",
                       "forecast_step","scheduled_appointments_lower_80","scheduled_appointments_upper_80",
                       "attended_visits_lower_80","attended_visits_upper_80","cancellations_lower_80",
                       "cancellations_upper_80","chair_hours_used_lower_80","chair_hours_used_upper_80","forecast_method"]
-    history_columns=["date","scheduled_appointments","attended_visits","cancellations","chair_hours_used",
-                     "available_chair_hours","staffed_chairs","oncology_share","avg_duration_hours",
-                     "utilization_percent","cancellation_rate_percent"]
-    return {
+    payload={
         "data_label":"Synthetic demonstration data",
         "privacy_note":"Generated aggregate operational data only. No patient-level or real clinical records are used.",
         "as_of":str(frame["date"].iloc[-1]),
-        "history":history[history_columns].to_dict(orient="records"),
+        "history":history[raw_columns].to_dict(orient="records"),
         "forecast":forecast[forecast_columns].to_dict(orient="records"),
         "metrics":metrics["metrics"],
         "model_comparison":metrics["models"],
@@ -171,11 +179,43 @@ def _healthcare_demo_payload():
         "rows_test":metrics["rows_test"],
         "data_warning":metrics["warning"],
     }
+    return {
+        "payload":payload,
+        "raw_history":raw[raw_columns].to_dict(orient="records"),
+        "holdout_predictions":holdout.to_dict(orient="records"),
+    }
+
+
+def _healthcare_demo_payload():
+    return _healthcare_demo_bundle()["payload"]
 
 
 @app.get("/api/healthcare-demo")
 def healthcare_demo_data(user=Depends(require_roles("viewer","operator","reviewer"))):
     return _healthcare_demo_payload()
+
+
+@app.get("/api/healthcare-demo/raw")
+def healthcare_demo_raw(user=Depends(require_roles("viewer","operator","reviewer"))):
+    bundle=_healthcare_demo_bundle()
+    payload=bundle["payload"]
+    return {
+        "data_label":payload["data_label"],
+        "privacy_note":payload["privacy_note"],
+        "as_of":payload["as_of"],
+        "forecast_method":payload["forecast_method"],
+        "data_warning":payload["data_warning"],
+        "raw_history":bundle["raw_history"],
+        "forecast":payload["forecast"],
+        "holdout_predictions":bundle["holdout_predictions"],
+        "total_raw_rows":len(bundle["raw_history"]),
+        "total_holdout_rows":len(bundle["holdout_predictions"]),
+    }
+
+
+@app.get("/api/healthcare-demo/connectors")
+def healthcare_demo_connectors(user=Depends(require_roles("viewer","operator","reviewer"))):
+    return get_connector_catalog()
 
 
 @app.get("/health")

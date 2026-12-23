@@ -16,6 +16,31 @@ Appointment-level no-show risk and facility-level capacity planning answer diffe
 4. Capacity pressure alerts with forecast uncertainty.
 5. Model and facility-level performance monitoring.
 
+## Connector-based integration architecture
+
+InfusionIQ should integrate through read-only connector adapters rather than hardcoding a named EHR vendor. The installed hospital system is identified during pilot discovery, and the matching adapter emits the same canonical daily schema.
+
+Supported integration protocols:
+
+- **FHIR R4** — appointments, encounters, locations and schedules (reference mapper included in the demo sandbox).
+- **HL7 v2** — ADT events, orders and scheduling feeds such as `SIU^S12` (reference parser included in the demo sandbox).
+- **SMART on FHIR / OAuth 2.0** — least-privilege authorised access where supported; secrets held in the facility secret manager.
+- **Vendor APIs** — direct read-only adapters for EHR, scheduling, chair and workforce platforms.
+- **SFTP / CSV** — practical fallback for historical extracts and facilities without suitable APIs.
+- **Read-only database views** — access only where approved by hospital IT and security, with least-privilege roles and column allow-lists.
+
+Priority connectors for the first pilot:
+
+| Priority | Integration | Role | Why |
+|---|---|---|---|
+| 1 | EHR / Scheduling | FHIR R4 Appointment / HL7 v2 SIU | Historical and future infusion demand |
+| 2 | ADT | HL7 v2 ADT / FHIR Encounter | Actual arrival and completion patterns |
+| 3 | Chair / resource management | Vendor API / read-only view | Actual capacity and utilisation |
+| 4 | Staffing | Vendor API / SFTP CSV | Available workforce capacity |
+| 5 | Pharmacy | FHIR MedicationRequest / HL7 v2 orders | Medication readiness and operational delays |
+
+Access principle: request read-only access and approved, de-identified aggregate data first. Patient-level data is only accessed where necessary, under the facility's authorisation and security controls. The demonstration connector fabric runs local reference mappers against synthetic samples only; no live endpoint, credential or patient record is used.
+
 ## Reference architecture
 
 ```mermaid

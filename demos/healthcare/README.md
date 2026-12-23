@@ -74,11 +74,34 @@ This demo is intentionally a small, independently runnable showcase. The wider w
 
 ## Interactive command-centre experience
 
-Run the full FastAPI application and open `/healthcare-demo` to explore the interactive capacity dashboard. The workbench home page links to it. The dashboard API builds a deterministic synthetic dataset once per application process and returns:
+Run the full FastAPI application and open `/healthcare-demo` to explore the interactive capacity dashboard. The workbench home page links to it. The dashboard uses a light-grey, eye-friendly theme with RAG status colours throughout: **green = all good / within reference**, **amber = attention / high utilization or setup needed**, **red = action watch / exceeds planned capacity or requires approval**.
+
+The dashboard API builds a deterministic synthetic dataset once per application process and returns:
 - Recent observed appointments, cancellations, staffing and chair-hour utilisation.
 - A 7/14-day model-driven outlook with 80% prediction intervals for attended visits and chair-hours.
-- Planned-capacity comparisons, utilisation percentages, capacity gaps and risk levels.
-- An operational risk panel with flagged dates and suggested planning actions.
+- Planned-capacity comparisons, utilisation percentages, capacity gaps and RAG risk levels.
+- An operational risk panel with flagged dates in RAG order and suggested planning actions.
 - Chronological holdout MAE, RMSE and WAPE metrics, a seasonal-naive comparison table, interval coverage and the full methodology/leakage-control disclosure.
 
 The forecast is produced by recursive HistGradientBoosting models trained within the demo process. All dates and operational values are synthetic, and metrics are illustrative only. The first dashboard load trains the models and may take a few seconds.
+
+### Interactive drill-down to raw data
+
+Every chart, KPI card, panel inspect button and operational-risk row is clickable and opens an interactive light-themed drill-down window backed live by `GET /api/healthcare-demo/raw`:
+- **Observed daily data** — all 900 generated synthetic daily rows with attendance, cancellations, staffing, chair-hours, utilisation and RAG status.
+- **Forecast detail** — the 14 forecast rows with point forecasts, 80% intervals, capacity gap, utilisation and risk level.
+- **Model holdout** — the chronological out-of-time holdout rows with actuals, predictions and errors.
+
+Clicking a chart date focuses the matching raw row. The modal supports live text filtering (date, risk level or value), pagination, row selection with a full focus summary for the selected record, and CSV download of the filtered rows. The current view also refreshes the raw rows from the API each time it opens.
+
+### Connector-based integration fabric
+
+The Integration Fabric section is served by `GET /api/healthcare-demo/connectors` and documents a read-only, connector-based architecture starting with FHIR R4 and HL7 v2 rather than hardcoding Epic or Cerner:
+- **FHIR R4** — reference mapper for Appointment resources → canonical daily demand increments; patient references are not copied into canonical output.
+- **HL7 v2** — reference parser for an `SIU^S12` scheduling message subset; PID fields are ignored.
+- **SMART on FHIR / OAuth 2.0** — least-privilege auth contract using read-only scopes, with secrets kept in a facility secret manager.
+- **Vendor APIs** — adapter contract for EHR/scheduling, chair and workforce systems; vendor TBD by facility discovery.
+- **SFTP / CSV** — practical fallback for historical extracts and sites without suitable APIs.
+- **Read-only database views** — requires hospital IT/security approval, bounded queries and column allow-lists.
+
+Each connector card opens a detail pop-up showing its status, authentication, refresh cadence, mapping notes and sandbox input/canonical output. The section also presents the five priority pilot connectors (1 EHR/Scheduling, 2 ADT, 3 Chair/resource management, 4 Staffing, 5 Pharmacy) and a source-system integration matrix covering interface, protocol, fields, authentication, refresh frequency, effort and status. All connectors are read-only; the demo connects to no live hospital, EHR or vendor endpoint, stores no credentials and uses no patient-level data.

@@ -38,7 +38,11 @@ def test_landing_video_can_be_overridden_by_env(monkeypatch):
 def test_demo_tabs_are_reachable(monkeypatch):
     client=_client(monkeypatch)
     assert client.get("/workbench").status_code==200
-    assert client.get("/healthcare-demo").status_code==200
+    page=client.get("/healthcare-demo")
+    assert page.status_code==200
+    assert "drilldown-dialog" in page.text
+    assert "connector-dialog" in page.text
+    assert "Connector-based integration" in page.text
     assert client.get("/api/healthcare-demo").status_code==200
 
 

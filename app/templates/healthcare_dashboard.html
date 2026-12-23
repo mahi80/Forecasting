@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#090f1c">
+  <meta name="theme-color" content="#eef1f4">
   <title>Infusion Intelligence · Capacity Command Centre</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link href="/static/healthcare.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
@@ -24,6 +24,8 @@
       <a class="nav-item" href="#capacity"><span class="nav-icon">▥</span> Capacity planning</a>
       <a class="nav-item" href="#signals"><span class="nav-icon">◈</span> Operational risk</a>
       <a class="nav-item" href="#model"><span class="nav-icon">◎</span> Model evaluation</a>
+      <a class="nav-item" href="#connectors"><span class="nav-icon">⇄</span> Integration fabric</a>
+      <button class="nav-item nav-button" id="open-data-explorer" type="button"><span class="nav-icon">⤢</span> Data explorer</button>
       <div class="sidebar-bottom">
         <div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div>
         <a class="nav-item muted" href="/">← All demos</a>
@@ -46,34 +48,34 @@
         <div class="heading-meta"><span class="calendar-icon">▦</span><div><small>DATA THROUGH</small><b id="as-of">Loading…</b></div><span class="synthetic-tag">SYNTHETIC DATA</span></div>
       </section>
 
-      <section class="insight-banner">
+      <section class="insight-banner" id="insight-banner">
         <div class="insight-orb"><span>✳</span></div>
         <div class="insight-copy"><span class="insight-kicker">CAPACITY INTELLIGENCE BRIEF</span><h2 id="insight-title">Your next two weeks, at a glance.</h2><p id="insight-copy">Preparing the operational outlook from the demonstration dataset…</p></div>
         <div class="insight-side"><small>OUTLOOK WINDOW</small><b id="outlook-window">14 <span>days</span></b><span class="insight-arrow">↗</span></div>
       </section>
 
       <section class="kpi-grid" aria-label="Key performance indicators">
-        <article class="kpi-card"><div class="kpi-top"><span>FORECAST VISITS</span><span class="kpi-icon teal">↗</span></div><div class="kpi-value" id="kpi-visits">—</div><div class="kpi-foot"><span class="trend-up">NEXT 14 DAYS</span><span>Expected attendance</span></div><div class="kpi-subtle" id="visits-subtle">—</div><div class="sparkline" id="spark-visits"></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>CHAIR UTILIZATION</span><span class="kpi-icon violet">◉</span></div><div class="kpi-value" id="kpi-util">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral" id="util-status">CAPACITY VIEW</span><span>Against planned capacity</span></div><div class="mini-meter"><span id="util-meter"></span></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>PEAK PRESSURE DAY</span><span class="kpi-icon amber">⌁</span></div><div class="kpi-value compact" id="kpi-peak">—</div><div class="kpi-foot"><span class="trend-warn" id="peak-util">—</span><span>Forecast chair utilization</span></div><div class="kpi-subtle" id="peak-date">Finding the busiest day…</div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>MODEL ACCURACY · WAPE</span><span class="kpi-icon blue">◎</span></div><div class="kpi-value" id="kpi-wape">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral">HOLDOUT EVALUATION</span><span>Lower is better</span></div><div class="kpi-subtle">Attended visits · chronological 80/20 holdout</div></article>
+        <article class="kpi-card clickable" role="button" tabindex="0" data-drill-tab="forecast" data-drill-focus="peak" title="Open forecast drill-down"><div class="kpi-top"><span>FORECAST VISITS</span><span class="kpi-icon teal">↗</span></div><div class="kpi-value" id="kpi-visits">—</div><div class="kpi-foot"><span class="trend-up">NEXT 14 DAYS</span><span>Expected attendance</span></div><div class="kpi-subtle" id="visits-subtle">—</div><div class="sparkline" id="spark-visits"></div></article>
+        <article class="kpi-card clickable" role="button" tabindex="0" data-drill-tab="forecast" data-drill-focus="peak" title="Open capacity drill-down"><div class="kpi-top"><span>CHAIR UTILIZATION</span><span class="kpi-icon violet">◉</span></div><div class="kpi-value" id="kpi-util">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral" id="util-status">CAPACITY VIEW</span><span>Against planned capacity</span></div><div class="mini-meter"><span id="util-meter"></span></div></article>
+        <article class="kpi-card clickable" role="button" tabindex="0" data-drill-tab="forecast" data-drill-focus="peak" title="Open peak day raw record"><div class="kpi-top"><span>PEAK PRESSURE DAY</span><span class="kpi-icon amber">⌁</span></div><div class="kpi-value compact" id="kpi-peak">—</div><div class="kpi-foot"><span class="trend-warn" id="peak-util">—</span><span>Forecast chair utilization</span></div><div class="kpi-subtle" id="peak-date">Finding the busiest day…</div></article>
+        <article class="kpi-card clickable" role="button" tabindex="0" data-drill-tab="holdout" data-drill-focus="last" title="Open model holdout raw predictions"><div class="kpi-top"><span>MODEL ACCURACY · WAPE</span><span class="kpi-icon blue">◎</span></div><div class="kpi-value" id="kpi-wape">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral">HOLDOUT EVALUATION</span><span>Lower is better</span></div><div class="kpi-subtle">Attended visits · chronological 80/20 holdout</div></article>
       </section>
 
       <section class="panel chart-panel" id="forecast">
-        <div class="panel-heading"><div><span class="section-kicker">01 / DEMAND SIGNAL</span><h3>Demand forecast</h3><p>Observed attendance and the upcoming visit outlook with an 80% prediction interval.</p></div><div class="chart-controls"><span class="legend-dot actual"></span><small>Observed</small><span class="legend-dot projected"></span><small>Forecast</small><span class="legend-band"></span><small>80% interval</small><div class="segmented"><button class="range-btn" data-days="7">7D</button><button class="range-btn active" data-days="14">14D</button></div></div></div>
+        <div class="panel-heading"><div><span class="section-kicker">01 / DEMAND SIGNAL</span><h3>Demand forecast</h3><p>Observed attendance and the upcoming visit outlook with an 80% prediction interval. Click any date to drill into the raw record.</p></div><div class="chart-controls"><span class="legend-dot actual"></span><small>Observed</small><span class="legend-dot projected"></span><small>Forecast</small><span class="legend-band"></span><small>80% interval</small><div class="segmented"><button class="range-btn" data-days="7">7D</button><button class="range-btn active" data-days="14">14D</button></div><button class="inspect-btn" data-drill-tab="history" type="button">Drill down ⤢</button></div></div>
         <div class="chart-wrap"><canvas id="demand-chart" aria-label="Observed and forecast attended visits chart with confidence band"></canvas></div>
         <div class="chart-foot"><span><i class="foot-dot"></i> Recursive HistGradientBoosting · band from empirical holdout residuals</span><span>Illustrative synthetic data · not a live clinical system</span></div>
       </section>
 
       <section class="lower-grid">
         <article class="panel capacity-panel" id="capacity">
-          <div class="panel-heading"><div><span class="section-kicker">02 / RESOURCE PRESSURE</span><h3>Chair capacity outlook</h3><p>Forecast chair-hours against projected staffed capacity by weekday.</p></div><span class="panel-chip">HOURS / DAY</span></div>
+          <div class="panel-heading"><div><span class="section-kicker">02 / RESOURCE PRESSURE</span><h3>Chair capacity outlook</h3><p>Forecast chair-hours against projected staffed capacity by weekday. Bars use RAG status.</p></div><div class="panel-actions"><span class="panel-chip">HOURS / DAY</span><button class="inspect-btn" data-drill-tab="forecast" data-drill-focus="peak" type="button">Drill down ⤢</button></div></div>
           <div class="chart-wrap capacity-chart"><canvas id="capacity-chart" aria-label="Forecast chair hours versus planned capacity chart"></canvas></div>
-          <div class="capacity-legend"><span><i class="legend-square used"></i> Forecast chair-hours</span><span><i class="legend-square available"></i> Planned capacity</span></div>
+          <div class="capacity-legend"><span><i class="legend-square used"></i> Forecast chair-hours</span><span><i class="legend-square available"></i> Planned capacity</span><span class="capacity-rag"><i class="rag-dot good"></i>All good <i class="rag-dot attention"></i>Attention <i class="rag-dot watch"></i>Watch</span></div>
           <div class="capacity-summary" id="capacity-summary">Calculating capacity headroom…</div>
         </article>
         <article class="panel model-panel" id="model">
-          <div class="panel-heading"><div><span class="section-kicker">03 / MODEL QUALITY</span><h3>Evaluation snapshot</h3><p>Out-of-time holdout performance and benchmark.</p></div><span class="model-badge">HISTGB</span></div>
+          <div class="panel-heading"><div><span class="section-kicker">03 / MODEL QUALITY</span><h3>Evaluation snapshot</h3><p>Out-of-time holdout performance and benchmark.</p></div><div class="panel-actions"><span class="model-badge">HISTGB</span><button class="inspect-btn" data-drill-tab="holdout" data-drill-focus="last" type="button">Holdout rows ⤢</button></div></div>
           <div class="model-score"><div><small>ATTENDED VISITS · WAPE</small><b id="model-wape">—</b></div><div class="score-ring" id="score-ring"><span id="score-label">—</span></div></div>
           <div class="metric-list">
             <div><span>Mean absolute error</span><b id="model-mae">—</b></div>
@@ -100,15 +102,58 @@
       </section>
 
       <section class="panel signals-panel" id="signals">
-        <div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL RISK</span><h3>Operational risk panel</h3><p>Dates that deserve management attention before the staffing plan is locked.</p></div><span class="panel-chip">NEXT 14 DAYS</span></div>
+        <div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL RISK</span><h3>Operational risk panel</h3><p>Dates that deserve management attention before the staffing plan is locked. Click any row for the raw forecast record.</p></div><div class="panel-actions"><span class="panel-chip">NEXT 14 DAYS</span><button class="inspect-btn" data-drill-tab="forecast" data-drill-focus="peak" type="button">Forecast rows ⤢</button></div></div>
+        <div class="rag-key" aria-label="RAG status key"><span><i class="rag-dot good"></i> All good</span><span><i class="rag-dot attention"></i> Attention</span><span><i class="rag-dot watch"></i> Action watch</span><small>Green = within reference · Amber = high utilization · Red = exceeds planned capacity</small></div>
         <div class="risk-summary" id="risk-summary"></div>
         <div id="signals-list" class="signals-list"><div class="loading-row">Reading the forecast horizon…</div></div>
         <div class="signals-disclaimer">Signals are planning prompts from synthetic aggregate data, not automated staffing or patient-care recommendations.</div>
       </section>
 
+      <section class="panel connectors-panel" id="connectors">
+        <div class="panel-heading"><div><span class="section-kicker">05 / INTEGRATION FABRIC</span><h3>Connector-based integration</h3><p>Read-only adapters for the systems an infusion centre already runs. Start with FHIR R4 and HL7 v2 — no hardcoded Epic or Cerner build.</p></div><div class="panel-actions"><span class="panel-chip">READ-ONLY</span><span class="panel-chip chip-good">FHIR + HL7 SANDBOX</span></div></div>
+        <div class="connector-grid" id="connector-grid"><div class="loading-row">Loading connector catalogue…</div></div>
+        <div class="connector-disclosure" id="connector-disclosure">Loading connector disclosure…</div>
+        <div class="connector-subhead"><div><span class="section-kicker">PILOT SEQUENCE</span><h4>Priority connectors for the first pilot</h4></div><span class="panel-chip">5 SYSTEMS</span></div>
+        <div class="matrix-wrap"><table class="matrix-table" id="priority-matrix" aria-label="Priority pilot connectors"></table></div>
+        <div class="connector-subhead"><div><span class="section-kicker">SOURCE-SYSTEM MATRIX</span><h4>Protocols, fields, auth, refresh and effort</h4></div></div>
+        <div class="matrix-wrap"><table class="matrix-table" id="source-matrix" aria-label="Source-system integration matrix"></table></div>
+        <div class="connector-principles" id="connector-principles"></div>
+        <div class="signals-disclaimer">Sandbox demonstration only. FHIR R4 and HL7 v2 reference mappers run locally against synthetic samples; no live EHR, vendor endpoint or hospital data is connected.</div>
+      </section>
+
       <footer class="dashboard-footer"><div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div><div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div><a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a></footer>
     </main>
   </div>
+
+  <dialog id="drilldown-dialog" class="drilldown-dialog" aria-labelledby="drilldown-title">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap"><span class="section-kicker" id="drilldown-kicker">RAW DATA DRILL-DOWN</span><h3 id="drilldown-title">Daily raw data</h3><p id="drilldown-subtitle">Inspect the generated synthetic rows and model outputs behind every chart.</p></div>
+      <div class="dialog-actions"><span class="live-pill small" id="drilldown-live"><i></i> LIVE API</span><button class="icon-btn" id="drilldown-close" type="button" aria-label="Close drill-down">✕</button></div>
+    </div>
+    <div class="drilldown-tabs" role="tablist" aria-label="Raw data views">
+      <button class="drilldown-tab active" data-drill-tab="history" role="tab" type="button">Observed daily data</button>
+      <button class="drilldown-tab" data-drill-tab="forecast" role="tab" type="button">Forecast detail</button>
+      <button class="drilldown-tab" data-drill-tab="holdout" role="tab" type="button">Model holdout</button>
+    </div>
+    <div class="drilldown-focus" id="drilldown-focus"><div class="loading-row">Select a row to inspect it.</div></div>
+    <div class="drilldown-toolbar">
+      <input id="drilldown-search" type="search" placeholder="Filter rows by date, risk or value…" aria-label="Filter rows">
+      <span class="drilldown-count" id="drilldown-count"></span>
+      <button class="ghost-btn" id="drilldown-download" type="button">Download raw CSV ↓</button>
+    </div>
+    <div class="drilldown-table-wrap"><table class="drilldown-table" id="drilldown-table"></table></div>
+    <div class="drilldown-pager"><button class="ghost-btn" id="drilldown-prev" type="button">← Previous</button><span id="drilldown-page">—</span><button class="ghost-btn" id="drilldown-next" type="button">Next →</button></div>
+    <p class="dialog-note">Synthetic demonstration data only. Raw rows are the generated inputs behind the charts; forecast rows include 80% empirical prediction intervals. No patient-level data exists in this demo.</p>
+  </dialog>
+
+  <dialog id="connector-dialog" class="drilldown-dialog connector-dialog" aria-labelledby="connector-title">
+    <div class="dialog-head">
+      <div class="dialog-title-wrap"><span class="section-kicker" id="connector-kicker">CONNECTOR DETAIL</span><h3 id="connector-title">Connector</h3><p id="connector-summary">—</p></div>
+      <div class="dialog-actions"><span class="live-pill small"><i></i> READ-ONLY CONTRACT</span><button class="icon-btn" id="connector-close" type="button" aria-label="Close connector detail">✕</button></div>
+    </div>
+    <div class="connector-detail-body" id="connector-detail-body"></div>
+  </dialog>
+
   <div id="toast" class="toast" role="status"></div>
   <script src="/static/healthcare.js"></script>
   {% include "_maya.html" %}
