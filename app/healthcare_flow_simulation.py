@@ -5,7 +5,6 @@ resource pools; it is not calibrated to a real facility or clinical workflow.
 """
 from __future__ import annotations
 
-import heapq
 import math
 from typing import Any
 
@@ -97,7 +96,7 @@ def _simulate_replication(
             "completed": completed,
             "mean_wait_minutes": round(float(waits_array.mean()), 1) if len(waits_array) else 0.0,
             "p90_wait_minutes": round(float(np.quantile(waits_array, 0.90)), 1) if len(waits_array) else 0.0,
-            "utilisation_percent": round(min(999.0, sum(chair_free) / (max(1, chairs) * open_hours) * 100), 1),
+            "utilisation_percent": round(min(999.0, sum(treatment_times) / (max(1, chairs) * open_hours) * 100), 1),
             "overtime_hours": round(overtime, 2),
             "treatment_hours": round(float(sum(treatment_times)), 2),
         })
@@ -183,3 +182,4 @@ def build_flow_simulation(
         "validation_status": "Synthetic assumptions only — not calibrated or validated against a facility.",
         "disclaimer": "Illustrative planning simulation only. No patient records, clinical decisions, or real-time facility state are represented.",
     }
+
