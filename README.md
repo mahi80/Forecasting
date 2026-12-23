@@ -61,6 +61,23 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 
 The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
 
+
+## Healthcare capacity intelligence demo
+
+The `wrapt-healthcare-demo` branch adds a healthcare operations showcase using reproducible synthetic infusion-centre data. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
+
+Quick start:
+
+```bash
+python demos/healthcare/generate_synthetic_data.py --output data/healthcare_demo.csv
+python demos/healthcare/run_demo.py --input data/healthcare_demo.csv --output-dir artifacts/healthcare_demo
+```
+
+See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
+
+**Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
+
+
 ## Product walkthrough video
 
 A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
