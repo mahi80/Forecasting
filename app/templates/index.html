@@ -1,1 +1,170 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Forecasting Workbench</title><script src="https://unpkg.com/htmx.org@1.9.12"></script><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"><link href="/static/style.css" rel="stylesheet"></head><body class="bg-light"><nav class="navbar navbar-dark bg-dark"><div class="container"><a class="navbar-brand" href="/workbench">Forecasting Workbench</a><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-light" href="/">← Demos</a><a class="btn btn-sm btn-outline-info" href="/healthcare-demo">Healthcare command centre ↗</a><a class="btn btn-sm btn-outline-light" href="/history">Experiment history</a></div></div></nav><main class="container py-5"><h1>Multivariate Forecasting Workbench</h1><p class="lead text-secondary">LangGraph · resumable checkpoints · HITL approvals · rolling-origin backtests · explainability</p><section class="panel mt-4"><h5>Run a live sample forecast</h5><p class="text-secondary mb-3">No dataset handy? Generate a 240-day synthetic demand series and run it through the real pipeline: diagnostics, rolling-origin backtests, three approval gates, forecast chart and CSV export.</p><form method="post" action="/demo-job"><button class="btn btn-success">Run sample forecast</button></form></section><section class="panel mt-4"><h5>Or upload your own dataset</h5><form hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#config"><input class="form-control mb-3" type="file" name="file" accept=".csv" required><button class="btn btn-primary">Upload and inspect columns</button></form><div id="config" class="mt-4"></div></section></main>{% include "_maya.html" %}</body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#eceff2">
+  <title>Forecasting Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet">
+  <link href="/static/workbench.css" rel="stylesheet">
+</head>
+<body class="hc-body wb-body">
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/workbench" aria-label="Forecasting Workbench home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><path d="M7 27l8-9 6 5 10-13" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="10" r="3" fill="currentColor"/></svg>
+      </span>
+      <span><b>Forecast<span>IQ</span></b><small>FORECASTING WORKBENCH</small></span>
+    </a>
+    <div class="workspace-label">WORKSPACE</div>
+    <a class="nav-item" href="/"><span class="nav-icon">⌂</span> Showcase home</a>
+    <a class="nav-item active" href="/workbench"><span class="nav-icon">⌁</span> Workbench <span class="nav-dot"></span></a>
+    <a class="nav-item" href="/history"><span class="nav-icon">▤</span> Experiment history</a>
+    <a class="nav-item" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre</a>
+    <div class="sidebar-bottom">
+      <div class="secure-card">
+        <span class="secure-icon">◇</span>
+        <div><b>Guided workflow</b><small>LangGraph approvals</small></div>
+        <span class="secure-check">✓</span>
+      </div>
+      <a class="nav-item muted" href="/">← Back to showcase</a>
+    </div>
+  </aside>
+
+  <main class="main-content wb-main">
+    <header class="topbar">
+      <div class="crumbs"><span>WORKSPACE</span><i>/</i><b>Forecasting workbench</b></div>
+      <div class="top-actions">
+        <span class="live-pill"><i></i> LANGGRAPH WORKFLOW</span>
+        <span class="avatar">WB</span>
+      </div>
+    </header>
+
+    <section class="page-heading wb-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> MULTIVARIATE FORECASTING / 01</div>
+        <h1>Forecast the <em>next move.</em></h1>
+        <p>Upload a CSV or launch a live sample run through diagnostics, rolling-origin backtests, resumable approval gates and explainable forecasts.</p>
+      </div>
+      <div class="heading-meta">
+        <span class="synthetic-tag wb-tag-good">LIVE PIPELINE</span>
+        <small>MODELS READY</small>
+        <b>{{ models|length if models else 0 }}</b>
+      </div>
+    </section>
+
+    <div class="insight-banner wb-banner">
+      <span class="insight-orb" aria-hidden="true">✦</span>
+      <div class="insight-copy">
+        <span class="insight-kicker">START HERE</span>
+        <h2>Two paths. One guided workflow.</h2>
+        <p>Use the synthetic sample to see the full pipeline in under a minute, or upload your own dataset and choose the timestamp, target and independent variables.</p>
+      </div>
+      <div class="insight-side">
+        <small>DEMO DATA</small>
+        <b>Ready <span>· 240 days</span></b>
+      </div>
+    </div>
+
+    <div class="wb-action-grid">
+      <section class="panel wb-panel wb-sample">
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">01 / GUIDED DEMO</span>
+            <h3>Run a live sample forecast</h3>
+            <p>No dataset handy? Generate a 240-day synthetic demand series and run it through the real pipeline end to end.</p>
+          </div>
+          <span class="panel-chip chip-good">ONE CLICK</span>
+        </div>
+        <ul class="wb-check-list">
+          <li><span class="rag-dot good"></span> Diagnostics with ADF and KPSS checks</li>
+          <li><span class="rag-dot good"></span> Rolling-origin backtests and model leaderboard</li>
+          <li><span class="rag-dot attention"></span> Three resumable human approval gates</li>
+          <li><span class="rag-dot good"></span> Forecast chart, SHAP explainability and CSV export</li>
+        </ul>
+        <form method="post" action="/demo-job" class="wb-action-form">
+          <button class="wb-primary-btn" type="submit">Run sample forecast <span aria-hidden="true">→</span></button>
+        </form>
+        <small class="wb-form-hint">Uses the installed models in this deployment. No upload required.</small>
+      </section>
+
+      <section class="panel wb-panel wb-upload">
+        <div class="panel-heading">
+          <div>
+            <span class="section-kicker">02 / YOUR DATA</span>
+            <h3>Or upload your own dataset</h3>
+            <p>Bring a CSV, inspect the detected columns, map your timestamp and target, then launch the workflow.</p>
+          </div>
+          <span class="panel-chip">CSV · MAX 100 MB</span>
+        </div>
+        <form hx-post="/upload" hx-encoding="multipart/form-data" hx-target="#config" hx-indicator="#wb-upload-status" class="wb-action-form">
+          <label class="wb-file-drop" for="wb-file-input">
+            <input id="wb-file-input" class="wb-file-input" type="file" name="file" accept=".csv" required>
+            <span class="wb-file-icon" aria-hidden="true">⇪</span>
+            <span class="wb-file-copy">
+              <b id="wb-file-name">Choose a CSV file</b>
+              <small>Upload your dataset to inspect columns and configure the run</small>
+            </span>
+          </label>
+          <div class="wb-upload-actions">
+            <button class="wb-secondary-btn" type="submit">Upload and inspect columns</button>
+            <span id="wb-upload-status" class="htmx-indicator wb-upload-status">Reading columns…</span>
+          </div>
+        </form>
+        <small class="wb-form-hint">Your file stays on this demo instance and is used only for this workflow.</small>
+      </section>
+    </div>
+
+    <div id="config" class="wb-config" aria-live="polite"></div>
+
+    <section class="wb-feature-grid" aria-label="Workflow capabilities">
+      <article class="wb-feature">
+        <span class="wb-feature-icon teal" aria-hidden="true">◉</span>
+        <b>Stationarity diagnostics</b>
+        <p>Review ADF and KPSS signals before the workflow commits to a model.</p>
+      </article>
+      <article class="wb-feature">
+        <span class="wb-feature-icon blue" aria-hidden="true">↻</span>
+        <b>Rolling-origin backtests</b>
+        <p>Compare expanding-window errors and interval coverage across folds.</p>
+      </article>
+      <article class="wb-feature">
+        <span class="wb-feature-icon amber" aria-hidden="true">✦</span>
+        <b>Resumable approvals</b>
+        <p>Pause at human checkpoints and resume without losing workflow state.</p>
+      </article>
+      <article class="wb-feature">
+        <span class="wb-feature-icon violet" aria-hidden="true">◇</span>
+        <b>Explainable output</b>
+        <p>Inspect the forecast chart, SHAP drivers and downloadable CSV.</p>
+      </article>
+    </section>
+
+    <footer class="dashboard-footer">
+      <div class="footer-brand">Forecast<span>IQ</span> <i>·</i> MULTIVARIATE WORKBENCH</div>
+      <div>GUIDED WORKFLOW <span>•</span> CHECKPOINTED RUNS</div>
+      <a href="/healthcare-demo">EXPLORE HEALTHCARE DEMO ↗</a>
+    </footer>
+  </main>
+</div>
+
+<script>
+  (function () {
+    var input = document.getElementById('wb-file-input');
+    var label = document.getElementById('wb-file-name');
+    if (!input || !label) return;
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      label.textContent = file ? file.name : 'Choose a CSV file';
+    });
+  })();
+</script>
+{% include "_maya.html" %}
+</body>
+</html>

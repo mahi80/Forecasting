@@ -1,1 +1,151 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Experiment history</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="bg-light"><main class="container py-5"><div class="d-flex justify-content-between"><h1>Experiment history</h1><a href="/workbench" class="btn btn-primary">New experiment</a></div><div class="card p-3 mt-3"><table class="table"><thead><tr><th>Experiment</th><th>Status</th><th>Target</th><th>Champion</th><th>Updated</th><th></th></tr></thead><tbody>{% for e in experiments %}<tr><td>{{e.job_id[:12]}}</td><td>{{e.status}}</td><td>{{e.payload.target or '—'}}</td><td>{{e.payload.approved_model or e.payload.champion or '—'}}</td><td>{{e.updated_at}}</td><td><a href="/jobs/{{e.job_id}}">Open</a></td></tr>{% else %}<tr><td colspan="6">No experiments yet.</td></tr>{% endfor %}</tbody></table></div></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#eceff2">
+  <title>Experiment history</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet">
+  <link href="/static/workbench.css" rel="stylesheet">
+</head>
+<body class="hc-body wb-body">
+{% set total = experiments|length %}
+{% set completed = experiments|selectattr('status', 'equalto', 'completed')|list|length %}
+{% set open_other = total - completed %}
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/workbench" aria-label="Forecasting Workbench home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><path d="M7 27l8-9 6 5 10-13" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31" cy="10" r="3" fill="currentColor"/></svg>
+      </span>
+      <span><b>Forecast<span>IQ</span></b><small>FORECASTING WORKBENCH</small></span>
+    </a>
+    <div class="workspace-label">WORKSPACE</div>
+    <a class="nav-item" href="/"><span class="nav-icon">⌂</span> Showcase home</a>
+    <a class="nav-item" href="/workbench"><span class="nav-icon">⌁</span> Workbench</a>
+    <a class="nav-item active" href="/history"><span class="nav-icon">▤</span> Experiment history <span class="nav-dot"></span></a>
+    <a class="nav-item" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre</a>
+    <div class="sidebar-bottom">
+      <div class="secure-card">
+        <span class="secure-icon">◇</span>
+        <div><b>Guided workflow</b><small>LangGraph approvals</small></div>
+        <span class="secure-check">✓</span>
+      </div>
+      <a class="nav-item muted" href="/">← Back to showcase</a>
+    </div>
+  </aside>
+
+  <main class="main-content wb-main">
+    <header class="topbar">
+      <div class="crumbs"><span>WORKSPACE</span><i>/</i><b>Experiment history</b></div>
+      <div class="top-actions">
+        <span class="live-pill"><i></i> PERSISTENT RUN LOG</span>
+        <span class="avatar">WB</span>
+      </div>
+    </header>
+
+    <section class="page-heading wb-heading">
+      <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> EXPERIMENT LOG / 02</div>
+        <h1>Every run, <em>traceable.</em></h1>
+        <p>Review previous forecasting experiments, resume an approval checkpoint or inspect a completed run’s forecast and metrics.</p>
+      </div>
+      <div class="wb-heading-actions">
+        <form method="post" action="/demo-job">
+          <button class="wb-primary-btn" type="submit">Run sample forecast <span aria-hidden="true">→</span></button>
+        </form>
+        <a class="wb-ghost-link" href="/workbench">New experiment</a>
+      </div>
+    </section>
+
+    <section class="wb-history-stats" aria-label="Experiment summary">
+      <article class="wb-stat">
+        <span class="wb-stat-label">TOTAL RUNS</span>
+        <b class="wb-stat-value">{{ total }}</b>
+        <small>Recorded experiments</small>
+      </article>
+      <article class="wb-stat good">
+        <span class="wb-stat-label"><i class="rag-dot good"></i> COMPLETED</span>
+        <b class="wb-stat-value">{{ completed }}</b>
+        <small>Approved forecasts ready to export</small>
+      </article>
+      <article class="wb-stat attention">
+        <span class="wb-stat-label"><i class="rag-dot attention"></i> OPEN / OTHER</span>
+        <b class="wb-stat-value">{{ open_other }}</b>
+        <small>Queued, awaiting approval or closed</small>
+      </article>
+    </section>
+
+    <section class="panel wb-table-panel">
+      <div class="panel-heading wb-table-heading">
+        <div>
+          <span class="section-kicker">RECENT EXPERIMENTS</span>
+          <h3>Run log</h3>
+          <p>Newest experiments appear first. Open a run to view its status, approvals and results.</p>
+        </div>
+        {% if experiments %}<span class="panel-chip">{{ total }} RECORDED</span>{% endif %}
+      </div>
+
+      {% if experiments %}
+      <div class="wb-table-wrap">
+        <table class="wb-table">
+          <thead>
+            <tr>
+              <th>Experiment</th>
+              <th>Status</th>
+              <th>Target</th>
+              <th>Champion</th>
+              <th>Updated</th>
+              <th><span class="visually-hidden">Action</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in experiments %}
+            {% set st = e.status|default('queued', true) %}
+            <tr>
+              <td><span class="wb-job-id">{{ e.job_id[:12] }}</span></td>
+              <td>
+                <span class="wb-pill {% if st == 'completed' %}good{% elif st in ['failed','cancelled','rejected'] %}watch{% else %}attention{% endif %}">
+                  <i class="rag-dot {% if st == 'completed' %}good{% elif st in ['failed','cancelled','rejected'] %}watch{% else %}attention{% endif %}"></i>
+                  {{ st|replace('_', ' ')|title }}
+                </span>
+              </td>
+              <td>{{ e.payload.target or '—' }}</td>
+              <td>{{ e.payload.approved_model or e.payload.champion or '—' }}</td>
+              <td class="wb-updated">{{ e.updated_at }}</td>
+              <td class="wb-table-action"><a class="wb-open-link" href="/jobs/{{ e.job_id }}">Open <span aria-hidden="true">→</span></a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="wb-empty">
+        <div class="wb-empty-orb" aria-hidden="true">⌁</div>
+        <span class="section-kicker">NO RUNS YET</span>
+        <h3>Start with a live sample forecast.</h3>
+        <p>Launch the 240-day synthetic demand series to run diagnostics, backtests and three approval gates. The run will appear in this log as soon as it starts.</p>
+        <div class="wb-empty-actions">
+          <form method="post" action="/demo-job">
+            <button class="wb-primary-btn" type="submit">Run sample forecast <span aria-hidden="true">→</span></button>
+          </form>
+          <a class="wb-ghost-link" href="/workbench">Upload a dataset</a>
+        </div>
+        <small class="wb-empty-note">Free demo instances use ephemeral storage, so experiment history resets on restart or redeploy.</small>
+      </div>
+      {% endif %}
+    </section>
+
+    <footer class="dashboard-footer">
+      <div class="footer-brand">Forecast<span>IQ</span> <i>·</i> EXPERIMENT HISTORY</div>
+      <div>CHECKPOINTED RUNS <span>•</span> AUDITABLE APPROVALS</div>
+      <a href="/healthcare-demo">EXPLORE HEALTHCARE DEMO ↗</a>
+    </footer>
+  </main>
+</div>
+{% include "_maya.html" %}
+</body>
+</html>
