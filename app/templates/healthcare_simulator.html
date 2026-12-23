@@ -58,6 +58,8 @@
         <article class="sim-kpi"><span>P90 DAILY WAIT</span><b id="flow-p90-wait">—</b><small>Tail waiting-time indicator</small></article>
         <article class="sim-kpi"><span>DAILY THROUGHPUT</span><b id="flow-throughput">—</b><small>Completed synthetic visits</small></article>
         <article class="sim-kpi"><span>MEAN OVERTIME</span><b id="flow-overtime">—</b><small>Hours per operating day</small></article>
+        <article class="sim-kpi"><span>DAILY CANCELLATIONS / NO-SHOWS</span><b id="flow-cancellations">—</b><small>Synthetic appointment attrition</small></article>
+        <article class="sim-kpi"><span>TIME IN CENTRE</span><b id="flow-centre-time">—</b><small>Arrival to discharge · minutes</small></article>
       </div>
       <div class="flow-chart-wrap"><canvas id="flow-chart" aria-label="Simulated daily mean and P90 patient waiting times"></canvas></div>
       <div class="flow-table-wrap"><table class="scenario-table flow-daily-table"><thead><tr><th>DATE</th><th>ARRIVALS</th><th>COMPLETED</th><th>MEAN WAIT</th><th>P90 WAIT</th><th>OVERTIME</th></tr></thead><tbody id="flow-daily-body"><tr><td colspan="6">Run the simulation to see daily results.</td></tr></tbody></table></div>
@@ -75,6 +77,7 @@
       </div>
       <div class="floor-replay-bar"><div><b>Patient journey replay</b><small id="replay-caption">Run the flow simulation to load sample journeys.</small></div><button id="replay-journeys" class="ghost-btn" type="button" disabled>▶ Replay journey</button></div>
       <div id="journey-lanes" class="journey-lanes"><div class="journey-empty">Sample journeys will appear after a simulation run.</div></div>
+      <div class="queue-breakdown"><div><span>ASSESSMENT QUEUE</span><b id="queue-assessment">—</b></div><div><span>PHARMACY QUEUE</span><b id="queue-pharmacy">—</b></div><div><span>CHAIR QUEUE</span><b id="queue-chair">—</b></div></div>
       <div class="resource-twin-grid">
         <div class="resource-block"><div class="resource-heading"><b>Infusion chairs</b><span id="chair-resource-count">—</span></div><div id="chair-resource-grid" class="resource-grid"></div></div>
         <div class="resource-block"><div class="resource-heading"><b>Nursing team</b><span id="nurse-resource-count">—</span></div><div id="nurse-resource-grid" class="resource-grid"></div></div>
