@@ -18,6 +18,7 @@ from demos.healthcare.generate_synthetic_data import generate as generate_health
 from demos.healthcare.run_demo import run as run_healthcare_demo
 from .healthcare_simulator import router as healthcare_simulator_router
 from .healthcare_flow_simulation import build_flow_simulation
+from .healthcare_decision_intelligence import build_decision_intelligence
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -102,6 +103,27 @@ def healthcare_flow_simulation(
         chairs=chairs, nurses=nurses, pharmacists=pharmacists,
         demand_multiplier=demand_multiplier, duration_multiplier=duration_multiplier,
         extra_operating_hours=extra_operating_hours, replications=replications, seed=seed,
+    )
+
+
+@app.get("/api/healthcare-decision-intelligence")
+def healthcare_decision_intelligence(
+    chairs: int | None = None,
+    nurses: int = 8,
+    pharmacists: int = 2,
+    demand_multiplier: float = 1.0,
+    duration_multiplier: float = 1.0,
+    extra_operating_hours: float = 0.0,
+    replications: int = 10,
+    seed: int = 42,
+    budget_per_day: float = 1800.0,
+    user=Depends(require_roles("viewer", "operator", "reviewer")),
+):
+    return build_decision_intelligence(
+        chairs=chairs, nurses=nurses, pharmacists=pharmacists,
+        demand_multiplier=demand_multiplier, duration_multiplier=duration_multiplier,
+        extra_operating_hours=extra_operating_hours, replications=replications,
+        seed=seed, budget_per_day=budget_per_day,
     )
 
 
