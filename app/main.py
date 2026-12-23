@@ -28,6 +28,9 @@ templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
 app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
 app.include_router(healthcare_simulator_router)
+MEDIA=BASE/"docs"/"assets"
+if MEDIA.is_dir():
+    app.mount("/media",StaticFiles(directory=str(MEDIA)),name="media")
 
 MODEL_OPTIONS=[
  {"id":"histgb","label":"Histogram Gradient Boosting","kind":"ML baseline"},
@@ -43,6 +46,8 @@ MODEL_OPTIONS=[
  {"id":"timesfm3","label":"Google TimesFM 3","kind":"Foundation model · native multivariate"},
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
 ]
+
+DEFAULT_LANDING_VIDEO="https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4"
 
 PUBLIC_PATHS={"/login","/logout","/health","/favicon.ico"}
 
@@ -87,7 +92,22 @@ def logout():
     response.delete_cookie(SESSION_COOKIE)
     return response
 
+def _landing_video_url():
+    configured=os.getenv("LANDING_VIDEO")
+    if configured: return configured
+    if MEDIA.is_dir():
+        videos=[p for pattern in ("*.mp4","*.webm","*.mov") for p in MEDIA.glob(pattern) if p.is_file()]
+        if videos:
+            landing=[p for p in videos if "landing" in p.name.lower()]
+            chosen=max(landing or videos,key=lambda p:p.stat().st_mtime)
+            return f"/media/{chosen.name}"
+    return DEFAULT_LANDING_VIDEO
+
 @app.get("/",response_class=HTMLResponse)
+def landing(request:Request):
+    return templates.TemplateResponse(request,"landing.html",{"video_url":_landing_video_url(),"simple_auth":simple_auth_enabled()})
+
+@app.get("/workbench",response_class=HTMLResponse)
 def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse(request,"index.html",{"models":MODEL_OPTIONS})
 
