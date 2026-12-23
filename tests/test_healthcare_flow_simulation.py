@@ -6,7 +6,9 @@ def test_flow_simulation_is_reproducible_and_returns_patient_flow_metrics():
     second = build_flow_simulation(replications=5, seed=7)
 
     assert first == second
-    assert first["model"] == "Resource-constrained patient-flow DES"
+    assert "synthetic arrival waves" in first["model"]
+    assert first["synthetic_profile"]["treatment_mix"]["extended"] > 0
+    assert first["synthetic_profile"]["provenance"].startswith("Designed illustrative assumptions")
     assert len(first["daily"]) == 14
     assert first["assumptions"]["replications"] == 5
     assert first["summary"]["mean_wait_minutes"] >= 0
