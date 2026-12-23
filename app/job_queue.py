@@ -3,6 +3,11 @@ import os
 from celery import Celery
 
 REDIS_URL=os.getenv("REDIS_URL","redis://localhost:6379/0")
+
+def inline_jobs():
+    """Run graph stages in the web process for single-service showcase deployments."""
+    return os.getenv("INLINE_JOBS","false").lower()=="true"
+
 celery_app=Celery("forecasting",broker=REDIS_URL,backend=REDIS_URL,include=["app.job_tasks"])
 celery_app.conf.update(
     task_serializer="json",result_serializer="json",accept_content=["json"],

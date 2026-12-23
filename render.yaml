@@ -1,0 +1,30 @@
+# Render Blueprint: free single web service showcase.
+# Landing page, Healthcare demo and Forecasting workbench all run in one process.
+# The workbench runs jobs inline with a SQLite LangGraph checkpoint file (demo/synthetic use only);
+# this is NOT the production configuration documented in docs/PRODUCTION_HARDENING.md.
+services:
+  - type: web
+    name: forecasting-healthcare-showcase
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install --upgrade pip && pip install -r requirements-render.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ENVIRONMENT
+        value: development
+      - key: AUTH_DISABLED
+        value: "true"
+      - key: INLINE_JOBS
+        value: "true"
+      - key: CHECKPOINT_SQLITE_PATH
+        value: data/checkpoints.sqlite
+      - key: EXPERIMENT_DATABASE_URL
+        value: sqlite:///./data/experiments.db
+      - key: ARTIFACT_LOCAL_DIR
+        value: data/artifacts
+      - key: MODEL_VERSION
+        value: "1.0.0"

@@ -48,6 +48,8 @@ def forecast_csv(prepared_path,target,results,approved_model):
     if freq: idx=pd.date_range(frame.index[-1],periods=len(chosen["forecast"])+1,freq=freq)[1:]
     else:
         delta=frame.index[-1]-frame.index[-2]; idx=[frame.index[-1]+delta*(i+1) for i in range(len(chosen["forecast"]))]
+    lower=chosen.get("lower"); upper=chosen.get("upper")
+    empty=[None]*len(idx)
     return pd.DataFrame({"timestamp":idx,"target":target,"model":approved_model,
-        "forecast":chosen["forecast"],"lower_80":chosen.get("lower",[None]*len(idx)),
-        "upper_80":chosen.get("upper",[None]*len(idx))})
+        "forecast":chosen["forecast"],"lower_80":lower if lower is not None else empty,
+        "upper_80":upper if upper is not None else empty})

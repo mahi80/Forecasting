@@ -10,7 +10,7 @@ The experiment form accepts an optional second CSV containing the timestamp and 
 
 ## Rolling-origin validation and interval calibration
 
-Chronos-2, TimesFM-3 and Moirai 2.0 are evaluated on three expanding-window origins by default. Metrics include MAE/RMSE, base interval coverage, and empirical 10th/90th residual offsets. Final forecast bands are shifted using the pooled rolling-origin residual quantiles. This is empirical calibration, not a guarantee of nominal coverage; increase the number of origins and use conformal methods / coverage tests appropriate to the business loss before production.
+All adapters (tree models, SARIMAX, Prophet and the foundation models) are evaluated on three expanding-window rolling-origin h-step origins by default on the same protocol. Metrics include MAE/RMSE, base interval coverage, and empirical 10th/90th residual offsets. Final forecast bands are shifted using the pooled rolling-origin residual quantiles, while the reported calibrated coverage is computed leave-one-origin-out so calibration residuals never score the same intervals. Backtest folds carry forward the last observed X from each origin instead of peeking at realized future covariates. This is empirical calibration, not a guarantee of nominal coverage; increase the number of origins and use conformal methods / coverage tests appropriate to the business loss before production.
 
 ## Model adapters
 

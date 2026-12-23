@@ -78,9 +78,31 @@ Run the FastAPI application and open `/healthcare-demo` for the interactive comm
 **Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
 
 
+## Landing page and free Render showcase
+
+`/` serves a public dark-themed landing page with two tabs that embed the live apps side by side:
+
+- **Forecasting Workbench** — `/workbench` (CSV upload, diagnostics, h-step rolling-origin backtests and resumable approvals)
+- **Healthcare Command Centre** — `/healthcare-demo` (synthetic infusion capacity intelligence)
+
+The hero walkthrough video is the externally hosted narrated film (linked from PR #8, not stored as a Git binary). Override it with the `LANDING_VIDEO` environment variable (any direct MP4/WebM URL), or drop a video into `docs/assets/` (a file containing `landing` in its name is preferred).
+
+Deploy the whole showcase as one free Render web service with the included Blueprint:
+
+1. Push this branch (or merge it into `main`) and open Render → **New → Blueprint**, pointing at the repository. `render.yaml` creates one free Python web service from `requirements-render.txt` (trimmed: no torch/foundation-model packages).
+2. The Blueprint sets `ENVIRONMENT=development`, `AUTH_DISABLED=true`, `INLINE_JOBS=true`, `CHECKPOINT_SQLITE_PATH=data/checkpoints.sqlite` and `EXPERIMENT_DATABASE_URL=sqlite:///./data/experiments.db` in `render.yaml`. This is a **single-process showcase mode**: jobs run inline in the web request with a SQLite LangGraph checkpoint file, so no Redis, worker or PostgreSQL is needed. It is demo-only and is not a substitute for the production topology in [docs/PRODUCTION_HARDENING.md](docs/PRODUCTION_HARDENING.md).
+3. Free instances have ephemeral disk and spin down when idle, so experiment history and checkpoints reset on redeploy/restart and the first request after idle is slow.
+4. The public showcase intentionally has no sign-in page: with `AUTH_DISABLED=true` in development, the OIDC/JWT layer in `app/security.py` is bypassed and every visitor is treated as a local demo user. Do not put real data on the public instance. For a private deployment, remove `AUTH_DISABLED`, configure `OIDC_ISSUER`/`OIDC_AUDIENCE`/`OIDC_JWKS_URL`, PostgreSQL and Redis, and set `INLINE_JOBS=false` with a separate Celery worker.
+
 ## Product walkthrough video
 
-A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
+The narrated 66-second InfusionIQ walkthrough (synthetic-data and forecast-baseline disclosures included) is hosted externally and linked from PR #8:
+
+<video src="https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4" controls width="100%"></video>
+
+[▶ Watch InfusionIQ — Product Walkthrough](https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4).
+
+The earlier forecasting workbench UX clip is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
 
 <video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
 

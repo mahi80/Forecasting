@@ -2,17 +2,18 @@
 from __future__ import annotations
 import json, os, uuid
 os.environ.setdefault('LANGGRAPH_STRICT_MSGPACK', 'true')
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TypedDict
 import time
-from .job_queue import celery_app
+from .job_queue import celery_app, inline_jobs
 from .object_store import store_artifact
 from .model_registry import model_manifest
 from .monitoring import JOB_FAILED,JOB_CANCELLED,JOB_DURATION,logger
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt, Command
 from langgraph.checkpoint.postgres import PostgresSaver
-from .enterprise_forecasting import profile_and_diagnose, preprocess_dataset, run_benchmarks
+from .enterprise_forecasting import profile_and_diagnose, preprocess_dataset, run_benchmarks, apply_rolling_origin_scores
 from .experiment_store import upsert_experiment, get_experiment
 
 class ForecastState(TypedDict, total=False):
@@ -98,9 +99,7 @@ def _train(state: ForecastState):
                              state.get("models", []), int(state["horizon"]), state.get("frequency","D"),
                              progress_callback=report,
                              future_covariates_path=state.get("future_covariates_path"))
-    for result in results:
-        if result.get("walk_forward"):
-            result.update({k:result["walk_forward"][k] for k in ("mae","rmse","mape")})
+    for result in apply_rolling_origin_scores(results):
         result["provenance"]=model_manifest(result.get("model","unknown"),{"horizon":state["horizon"],"frequency":state.get("frequency")})
     forecastable = [r for r in results if r.get("forecast")]
     if not forecastable:
@@ -160,11 +159,34 @@ def _db_url():
     if not url: raise RuntimeError("CHECKPOINT_DATABASE_URL is required. Configure PostgreSQL; no in-memory fallback is used.")
     return url
 
+def _sqlite_checkpoint_path():
+    explicit=os.getenv("CHECKPOINT_SQLITE_PATH","").strip()
+    if explicit: return explicit
+    url=os.getenv("CHECKPOINT_DATABASE_URL","").strip()
+    if url.startswith("sqlite:///"):
+        return url.replace("sqlite:///","",1)
+    return None
+
+@contextmanager
+def _checkpointer(setup=False):
+    sqlite_path=_sqlite_checkpoint_path()
+    if sqlite_path:
+        # Single-process showcase mode only (e.g. a free web tier without PostgreSQL or a worker).
+        if sqlite_path!=":memory:":
+            Path(sqlite_path).parent.mkdir(parents=True,exist_ok=True)
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        with SqliteSaver.from_conn_string(sqlite_path) as saver:
+            saver.setup()
+            yield saver
+        return
+    with PostgresSaver.from_conn_string(_db_url()) as saver:
+        if setup: saver.setup()
+        yield saver
+
 def _run_initial(state: ForecastState):
     job=state["job_id"]; config={"configurable":{"thread_id":job}}
     try:
-        with PostgresSaver.from_conn_string(_db_url()) as saver:
-            saver.setup()
+        with _checkpointer(setup=True) as saver:
             graph=build_forecast_graph(saver)
             graph.invoke(state,config=config)
         _sync_status(job)
@@ -180,7 +202,7 @@ def _run_initial(state: ForecastState):
 def _run_resume(job_id: str, answer: dict):
     config={"configurable":{"thread_id":job_id}}
     try:
-        with PostgresSaver.from_conn_string(_db_url()) as saver:
+        with _checkpointer() as saver:
             graph=build_forecast_graph(saver)
             graph.invoke(Command(resume=answer),config=config)
         _sync_status(job_id)
@@ -195,7 +217,7 @@ def _run_resume(job_id: str, answer: dict):
 
 def _sync_status(job_id):
     config={"configurable":{"thread_id":job_id}}
-    with PostgresSaver.from_conn_string(_db_url()) as saver:
+    with _checkpointer() as saver:
         snapshot=build_forecast_graph(saver).get_state(config)
         values=snapshot.values or {}
         pending=None
@@ -214,12 +236,20 @@ def _sync_status(job_id):
 def start_workflow(state: ForecastState):
     job=state["job_id"]
     upsert_experiment(job,state["file_path"],"queued",{"target":state["target"],"models":state["models"]})
+    if inline_jobs():
+        try: _run_initial(state)
+        except Exception: logger.exception("Inline forecast job failed: %s",job)
+        return job
     from .job_tasks import run_initial
     run_initial.apply_async(args=[state],task_id=f"forecast-{job}")
     return job
 
 def resume_workflow(job_id: str, approved: bool, notes: str="", approved_model: str|None=None):
     answer={"approved":approved,"notes":notes,"approved_model":approved_model}
+    if inline_jobs():
+        try: _run_resume(job_id,answer)
+        except Exception: logger.exception("Inline forecast resume failed: %s",job_id)
+        return
     from .job_tasks import resume
     resume.apply_async(args=[job_id,answer],task_id=f"resume-{job_id}-{uuid.uuid4().hex[:8]}")
 
@@ -230,12 +260,13 @@ def cancel_workflow(job_id: str):
         raise ValueError("A terminal job cannot be cancelled.")
     status="cancelled" if row.get("status") in ("queued","awaiting_approval","rejected","failed") else "cancel_requested"
     upsert_experiment(job_id,row.get("file_path",""),status,{**row.get("payload",{}),"message":"Cancellation requested"})
-    celery_app.control.revoke(f"forecast-{job_id}",terminate=False)
+    if not inline_jobs():
+        celery_app.control.revoke(f"forecast-{job_id}",terminate=False)
     return True
 
 def workflow_snapshot(job_id: str):
     config={"configurable":{"thread_id":job_id}}
-    with PostgresSaver.from_conn_string(_db_url()) as saver:
+    with _checkpointer() as saver:
         graph=build_forecast_graph(saver)
         snap=graph.get_state(config)
         values=snap.values or {}

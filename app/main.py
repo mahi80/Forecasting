@@ -22,6 +22,9 @@ UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
 app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
+MEDIA=BASE/"docs"/"assets"
+if MEDIA.is_dir():
+    app.mount("/media",StaticFiles(directory=str(MEDIA)),name="media")
 
 MODEL_OPTIONS=[
  {"id":"histgb","label":"Histogram Gradient Boosting","kind":"ML baseline"},
@@ -38,13 +41,30 @@ MODEL_OPTIONS=[
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
 ]
 
+DEFAULT_LANDING_VIDEO="https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4"
+
+def _landing_video_url():
+    configured=os.getenv("LANDING_VIDEO")
+    if configured: return configured
+    if MEDIA.is_dir():
+        videos=[p for pattern in ("*.mp4","*.webm","*.mov") for p in MEDIA.glob(pattern) if p.is_file()]
+        if videos:
+            landing=[p for p in videos if "landing" in p.name.lower()]
+            chosen=max(landing or videos,key=lambda p:p.stat().st_mtime)
+            return f"/media/{chosen.name}"
+    return DEFAULT_LANDING_VIDEO
+
 @app.get("/",response_class=HTMLResponse)
+def landing(request:Request):
+    return templates.TemplateResponse(request,"landing.html",{"video_url":_landing_video_url()})
+
+@app.get("/workbench",response_class=HTMLResponse)
 def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
+    return templates.TemplateResponse(request,"index.html",{"models":MODEL_OPTIONS})
 
 @app.get("/healthcare-demo",response_class=HTMLResponse)
 def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("healthcare_dashboard.html",{"request":request})
+    return templates.TemplateResponse(request,"healthcare_dashboard.html")
 
 
 @lru_cache(maxsize=1)
@@ -97,7 +117,7 @@ async def upload(request:Request,file:UploadFile=File(...),user=Depends(require_
     try: cols=list(pd.read_csv(path,nrows=5).columns)
     except Exception as exc:
         path.unlink(missing_ok=True); raise HTTPException(400,f"Invalid CSV: {exc}")
-    return templates.TemplateResponse("config.html",{"request":request,"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
+    return templates.TemplateResponse(request,"config.html",{"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
 
 @app.post("/jobs")
 async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
@@ -167,7 +187,7 @@ def job_page(request:Request,job:str,user=Depends(require_roles("viewer","operat
         state["artifact"]=exp["payload"]["artifact"]
     progress=(exp or {}).get("payload",{}).get("progress",default_progress)
     message=(exp or {}).get("payload",{}).get("message")
-    return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
+    return templates.TemplateResponse(request,"job.html",{"job":job,"state":state,"pending":pending,
         "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"],"progress":progress,"message":message})
 
 @app.post("/jobs/{job}/approve")
@@ -187,7 +207,7 @@ def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str
 
 @app.get("/history",response_class=HTMLResponse)
 def history(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("history.html",{"request":request,"experiments":list_experiments(100)})
+    return templates.TemplateResponse(request,"history.html",{"experiments":list_experiments(100)})
 
 @app.get("/jobs/{job}/forecast.csv")
 def download_forecast(job:str,user=Depends(require_roles("viewer","operator","reviewer"))):

@@ -67,62 +67,157 @@ def _tree_model(name):
         return LGBMRegressor(n_estimators=350,learning_rate=.04,verbosity=-1,random_state=42)
     return HistGradientBoostingRegressor(max_iter=250,learning_rate=.06,random_state=42)
 
-def _quantile_band(point,residuals):
-    lo,hi=np.quantile(np.asarray(residuals,dtype=float),[.1,.9])
-    return (np.asarray(point)+lo).tolist(),(np.asarray(point)+hi).tolist()
+def _carry_forward_frame(history,xcols,horizon):
+    """Future covariate rows equal to the last observed X at the forecast origin."""
+    if not xcols: return None
+    last=history[xcols].astype(float).iloc[-1].to_dict()
+    return pd.DataFrame([last]*int(horizon))
+
+def _residual_calibration(groups):
+    """Pooled residual offsets plus honest leave-one-origin-out interval coverage.
+
+    Residual quantiles used to calibrate future forecast bands are pooled across
+    origins. Coverage is scored on each origin's residuals against quantiles fit
+    on the OTHER origins only, so the reported number is not circular.
+    """
+    actual=np.concatenate([np.asarray(g["actual"],dtype=float) for g in groups])
+    predicted=np.concatenate([np.asarray(g["pred"],dtype=float) for g in groups])
+    residual=actual-predicted
+    qlo,qhi=np.quantile(residual,[.1,.9])
+    calibrated_coverage=None
+    if len(groups)>=2:
+        hits=[]
+        for i,group in enumerate(groups):
+            others=np.concatenate([np.asarray(other["actual"],dtype=float)-np.asarray(other["pred"],dtype=float)
+                                   for j,other in enumerate(groups) if j!=i])
+            lo,hi=np.quantile(others,[.1,.9])
+            a=np.asarray(group["actual"],dtype=float); p=np.asarray(group["pred"],dtype=float)
+            hits.extend(((a>=p+lo)&(a<=p+hi)).astype(float).tolist())
+        calibrated_coverage=float(np.mean(hits))
+    base_coverage=None
+    if all(g.get("base_lo") is not None and len(g["base_lo"])==len(g["actual"])
+           and g.get("base_hi") is not None and len(g["base_hi"])==len(g["actual"]) for g in groups):
+        a=np.concatenate([np.asarray(g["actual"],dtype=float) for g in groups])
+        blo=np.concatenate([np.asarray(g["base_lo"],dtype=float) for g in groups])
+        bhi=np.concatenate([np.asarray(g["base_hi"],dtype=float) for g in groups])
+        base_coverage=float(np.mean((a>=blo)&(a<=bhi)))
+    return {"actual":actual,"predicted":predicted,
+            "mae":float(mean_absolute_error(actual,predicted)),
+            "rmse":float(np.sqrt(mean_squared_error(actual,predicted))),
+            "mape":float(np.mean(np.abs((actual-predicted)/np.maximum(np.abs(actual),1e-8)))*100),
+            "residual_q10":float(qlo),"residual_q90":float(qhi),
+            "base_interval_coverage":base_coverage,
+            "calibrated_interval_coverage":calibrated_coverage}
+
+def _walk_forward_window(frame,cut,horizon,xcols):
+    """Frame up to cut+horizon with test-window X carried forward from the origin."""
+    window=frame.iloc[:cut+horizon].copy()
+    for c in xcols:
+        window[c]=window[c].astype(float)
+        window.iloc[cut:,window.columns.get_loc(c)]=float(frame[c].iloc[cut-1])
+    return window
 
 def walk_forward_tree_backtest(frame,target,xcols,model_name,horizon,folds=3):
-    """Expanding-window multi-origin evaluation; features use lagged target values."""
-    z=_features(frame,target,xcols)
-    n=len(z); h=int(horizon)
-    origins=[n-h*(folds-i) for i in range(folds)]
-    actual=[]; predicted=[]; origin_labels=[]
+    """Expanding-window one-step-ahead evaluation with carried-forward covariates.
+
+    Test features use lagged target observations and the last observed X at each
+    origin; realized future X values are never peeked. Interval coverage is
+    leave-one-origin-out.
+    """
+    h=int(horizon); n=len(frame)
+    count=min(int(folds),max(1,(n-30)//max(1,h)))
+    origins=[n-h*(count-i) for i in range(count)]
+    groups=[]
     for cut in origins:
         if cut<30 or cut+h>n: continue
-        train=z.iloc[:cut]; test=z.iloc[cut:cut+h]
+        window=_walk_forward_window(frame,cut,h,xcols)
+        z=_features(window,target,xcols)
+        test_labels=window.index[cut:cut+h]
+        test=z.loc[z.index.isin(test_labels)]
+        train=z.loc[~z.index.isin(test_labels)]
+        if train.empty or test.empty: continue
         estimator=_tree_model(model_name)
         estimator.fit(train.drop(columns="target"),train["target"])
         pred=estimator.predict(test.drop(columns="target"))
-        actual.extend(test["target"].astype(float).tolist())
-        predicted.extend(np.asarray(pred,dtype=float).tolist())
-        origin_labels.extend([str(test.index[0])]*len(test))
-    if not actual: raise ValueError("Insufficient rows for requested walk-forward folds.")
-    a=np.asarray(actual); p=np.asarray(predicted); residual=a-p
-    lo,hi=np.quantile(residual,[.1,.9])
-    return {"folds":len(set(origin_labels)),"observations":len(a),
-            "mae":float(mean_absolute_error(a,p)),
-            "rmse":float(np.sqrt(mean_squared_error(a,p))),
-            "mape":float(np.mean(np.abs((a-p)/np.maximum(np.abs(a),1e-8)))*100),
-            "residual_q10":float(lo),"residual_q90":float(hi),
-            "interval_coverage":float(np.mean((a>=p+lo)&(a<=p+hi))),
-            "validation_method":"expanding-window walk-forward"}
+        groups.append({"origin":str(window.index[cut]),"actual":test["target"].astype(float).tolist(),
+                       "pred":np.asarray(pred,dtype=float).tolist(),"base_lo":None,"base_hi":None})
+    if not groups: raise ValueError("Insufficient rows for requested walk-forward folds.")
+    stats=_residual_calibration(groups)
+    return {"folds":len(groups),"observations":len(stats["actual"]),
+            "mae":stats["mae"],"rmse":stats["rmse"],"mape":stats["mape"],
+            "residual_q10":stats["residual_q10"],"residual_q90":stats["residual_q90"],
+            "interval_coverage":stats["calibrated_interval_coverage"],
+            "coverage_method":"leave-one-origin-out residual quantiles",
+            "validation_method":"expanding-window one-step walk-forward (covariates carried forward)"}
+
+def _recursive_tree_forecast(model,history,target,xcols,horizon,future_covariates=None):
+    """Recursive multi-step forecast using the exact _features() layout."""
+    hist=history[[target]+list(xcols)].copy()
+    future=[]
+    for step in range(int(horizon)):
+        row={}
+        for lag in [1,2,3,7,14]:
+            row[f"{target}_lag{lag}"]=float(hist[target].iloc[-lag]) if len(hist)>=lag else float(hist[target].iloc[-1])
+        for c in xcols:
+            row[f"{c}_now"]=float(future_covariates.iloc[step][c]) if future_covariates is not None else float(hist[c].iloc[-1])
+            row[f"{c}_lag1"]=float(hist[c].iloc[-1])
+        row["rolling_mean_7"]=float(hist[target].tail(7).mean())
+        row["rolling_std_7"]=float(hist[target].tail(7).std() or 0)
+        nxt=hist.index[-1]+(hist.index[-1]-hist.index[-2])
+        row["dow"]=nxt.dayofweek; row["month"]=nxt.month
+        val=float(model.predict(pd.DataFrame([row]))[0]); future.append(val)
+        new={c:(float(future_covariates.iloc[step][c]) if future_covariates is not None else float(hist[c].iloc[-1])) for c in xcols}
+        new[target]=val
+        hist.loc[nxt]=new
+    return future
+
+def rolling_origin_tree_backtest(frame,target,xcols,model_name,horizon,folds=3):
+    """Expanding-window h-step recursive tree backtest on the shared protocol.
+
+    Each origin retrains on history up to the cut and recursively forecasts h
+    steps carrying X forward, matching the production forecast path and the
+    multi-step protocol used for the non-tree adapters.
+    """
+    h=int(horizon); n=len(frame)
+    count=min(int(folds),max(1,(n-30)//max(1,h)))
+    origins=[n-h*(count-i) for i in range(count)]
+    groups=[]
+    for cut in origins:
+        if cut<30 or cut+h>n: continue
+        history=frame.iloc[:cut]
+        truth=frame[target].iloc[cut:cut+h].to_numpy(dtype=float)
+        if len(truth)!=h: continue
+        z=_features(history,target,xcols)
+        if len(z)<10: continue
+        estimator=_tree_model(model_name)
+        estimator.fit(z.drop(columns="target"),z["target"])
+        pred=_recursive_tree_forecast(estimator,history,target,xcols,h,None)
+        groups.append({"origin":str(history.index[-1]),"actual":truth.tolist(),
+                       "pred":pred,"base_lo":None,"base_hi":None})
+    if not groups: raise ValueError("Insufficient rows for requested rolling-origin folds.")
+    stats=_residual_calibration(groups)
+    return {"folds":len(groups),"observations":len(stats["actual"]),
+            "mae":stats["mae"],"rmse":stats["rmse"],"mape":stats["mape"],
+            "residual_q10":stats["residual_q10"],"residual_q90":stats["residual_q90"],
+            "base_interval_coverage":None,
+            "calibrated_interval_coverage":stats["calibrated_interval_coverage"],
+            "coverage_method":"leave-one-origin-out residual quantiles",
+            "covariate_assumption":"Backtest folds carry forward last observed X at each origin.",
+            "validation_method":"expanding-window rolling-origin h-step recursive (covariates carried forward)"}
 
 def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
     z=_features(frame,target,xcols); cut=int(len(z)*.8)
     tr,te=z.iloc[:cut],z.iloc[cut:]
     if len(te)<5: raise ValueError("Insufficient holdout rows for time-ordered evaluation.")
     model=_tree_model(name); model.fit(tr.drop(columns="target"),tr.target)
-    pred=model.predict(te.drop(columns="target")); residual=(te.target.to_numpy()-pred)
+    pred=model.predict(te.drop(columns="target"))
     # Refit on all history after evaluating on the chronological holdout.
     model.fit(z.drop(columns="target"),z.target)
-    history=frame.copy(); future=[]
-    for _ in range(horizon):
-        row={}
-        for lag in [1,2,3,7,14]:
-            row[f"{target}_lag{lag}"]=float(history[target].iloc[-lag]) if len(history)>=lag else float(history[target].iloc[-1])
-        for c in xcols:
-            row[f"{c}_now"]=float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1]); row[f"{c}_lag1"]=float(history[c].iloc[-1])
-        row["rolling_mean_7"]=float(history[target].tail(7).mean())
-        row["rolling_std_7"]=float(history[target].tail(7).std() or 0)
-        nxt=history.index[-1]+(history.index[-1]-history.index[-2])
-        row["dow"]=nxt.dayofweek; row["month"]=nxt.month
-        val=float(model.predict(pd.DataFrame([row]))[0]); future.append(val)
-        new={c:(float(future_covariates.iloc[_][c]) if future_covariates is not None else float(history[c].iloc[-1])) for c in xcols}; new[target]=val
-        history.loc[nxt]=new
-    lower,upper=_quantile_band(future,residual)
+    future=_recursive_tree_forecast(model,frame,target,xcols,horizon,future_covariates)
+    rolling_origin=rolling_origin_tree_backtest(frame,target,xcols,name,horizon,folds=3)
     walk_forward=walk_forward_tree_backtest(frame,target,xcols,name,horizon,folds=3)
-    lower=(np.asarray(future)+walk_forward['residual_q10']).tolist()
-    upper=(np.asarray(future)+walk_forward['residual_q90']).tolist()
+    lower=(np.asarray(future)+rolling_origin["residual_q10"]).tolist()
+    upper=(np.asarray(future)+rolling_origin["residual_q90"]).tolist()
     shap_values=[]
     try:
         import shap
@@ -136,13 +231,14 @@ def _tree_forecast(frame,target,xcols,name,horizon,future_covariates=None):
             shap_values=[{"feature":c,"mean_abs_shap":float(v),"source":"permutation_fallback"} for c,v in zip(te.drop(columns="target").columns,pi.importances_mean)]
             shap_values.sort(key=lambda x:x["mean_abs_shap"],reverse=True)
         except Exception: pass
-    return {"model":name,"mae":float(mean_absolute_error(te.target,pred)),
-            "rmse":float(np.sqrt(mean_squared_error(te.target,pred))),
-            "mape":float(np.mean(np.abs((te.target.to_numpy()-pred)/np.maximum(np.abs(te.target.to_numpy()),1e-8)))*100),
+    return {"model":name,
+            "mae":rolling_origin["mae"],"rmse":rolling_origin["rmse"],"mape":rolling_origin["mape"],
             "forecast":future,"lower":lower,"upper":upper,"explainability":shap_values,
             "validation_actual":te.target.tolist(),"validation_predicted":pred.tolist(),
-            "validation_dates":[str(x) for x in te.index],"walk_forward":walk_forward,"interval_method":"Walk-forward residual quantiles (empirical; inspect observed coverage).",
-            "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward."}
+            "validation_dates":[str(x) for x in te.index],
+            "walk_forward":walk_forward,"rolling_origin":rolling_origin,
+            "interval_method":"Rolling-origin h-step residual quantiles (empirical; leave-one-origin-out coverage reported).",
+            "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward. Backtest folds carry X forward from each origin."}
 
 def _sarimax(frame,target,xcols,horizon,future_covariates=None):
     from statsmodels.tsa.statespace.sarimax import SARIMAX
@@ -271,39 +367,64 @@ def _moirai2(frame,target,horizon):
             "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
 
 def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapter=None):
-    """Expanding-window validation and empirical residual calibration."""
+    """Expanding-window rolling-origin h-step validation on the shared protocol.
+
+    Future covariates in each backtest fold are carried forward from the origin,
+    matching the production forecast path when no future-known CSV is supplied.
+    Coverage is leave-one-origin-out so calibration residuals are not reused to
+    score the same intervals.
+    """
     if adapter is None:
         adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
                  "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"moment":_moment,"mamba":lambda f,t,x,h,**kw:_custom_adapter("mamba",f,t,x,h,**kw),"transformer":lambda f,t,x,h,**kw:_custom_adapter("transformer",f,t,x,h,**kw),"sarimax":_sarimax,"prophet":_prophet}[model_name]
     n=len(frame)
     count=min(int(folds),max(1,(n-30)//max(1,horizon)))
     origins=[n-horizon*(count-i) for i in range(count)]
-    actual=[]; predicted=[]; base_lo=[]; base_hi=[]
+    groups=[]
     for cut in origins:
         history=frame.iloc[:cut]
         truth=frame[target].iloc[cut:cut+horizon].to_numpy(dtype=float)
         if len(truth)!=horizon: continue
-        future_x=frame[xcols].iloc[cut:cut+horizon].copy() if xcols else None
+        future_x=_carry_forward_frame(history,xcols,horizon)
         output=adapter(history,target,xcols,horizon,future_covariates=future_x)
         pred=np.asarray(output["forecast"],dtype=float)[:horizon]
         if len(pred)!=horizon: continue
-        actual.extend(truth.tolist()); predicted.extend(pred.tolist())
-        if output.get("lower") is not None and output.get("upper") is not None:
-            base_lo.extend(np.asarray(output["lower"],dtype=float)[:horizon].tolist())
-            base_hi.extend(np.asarray(output["upper"],dtype=float)[:horizon].tolist())
-    if not actual: raise ValueError("Rolling-origin backtest produced no valid folds.")
-    residual=np.asarray(actual)-np.asarray(predicted)
-    qlo,qhi=np.quantile(residual,[.1,.9])
-    calibrated_lo=np.asarray(predicted)+qlo; calibrated_hi=np.asarray(predicted)+qhi
-    base_coverage=(float(np.mean((np.asarray(actual)>=base_lo)&(np.asarray(actual)<=base_hi)))
-                   if len(base_lo)==len(actual) and len(base_hi)==len(actual) else None)
-    return {"folds":len(origins),"observations":len(actual),
-            "mae":float(mean_absolute_error(actual,predicted)),
-            "rmse":float(np.sqrt(mean_squared_error(actual,predicted))),
-            "mape":float(np.mean(np.abs((np.asarray(actual)-np.asarray(predicted))/np.maximum(np.abs(actual),1e-8)))*100),
-            "residual_q10":float(qlo),"residual_q90":float(qhi),
-            "base_interval_coverage":base_coverage,
-            "calibrated_interval_coverage":float(np.mean((np.asarray(actual)>=calibrated_lo)&(np.asarray(actual)<=calibrated_hi)))}
+        group={"origin":str(history.index[-1]),"actual":truth.tolist(),"pred":pred.tolist(),
+               "base_lo":None,"base_hi":None}
+        lower=output.get("lower"); upper=output.get("upper")
+        if lower is not None and upper is not None:
+            lo=np.asarray(lower,dtype=float)[:horizon]; hi=np.asarray(upper,dtype=float)[:horizon]
+            if len(lo)==horizon and len(hi)==horizon:
+                group["base_lo"]=lo.tolist(); group["base_hi"]=hi.tolist()
+        groups.append(group)
+    if not groups: raise ValueError("Rolling-origin backtest produced no valid folds.")
+    stats=_residual_calibration(groups)
+    return {"folds":len(groups),"observations":len(stats["actual"]),
+            "mae":stats["mae"],"rmse":stats["rmse"],"mape":stats["mape"],
+            "residual_q10":stats["residual_q10"],"residual_q90":stats["residual_q90"],
+            "base_interval_coverage":stats["base_interval_coverage"],
+            "calibrated_interval_coverage":stats["calibrated_interval_coverage"],
+            "coverage_method":"leave-one-origin-out residual quantiles",
+            "covariate_assumption":"Backtest folds carry forward last observed X at each origin.",
+            "validation_method":"expanding-window rolling-origin h-step"}
+
+def apply_rolling_origin_scores(results):
+    """Promote shared h-step rolling-origin metrics to the ranking fields.
+
+    Champion selection compares every adapter on one protocol. One-step
+    walk-forward metrics remain available as diagnostics but are never mixed
+    into the champion ranking, and results without rolling-origin scoring
+    cannot win on a different metric definition.
+    """
+    for result in results:
+        scoring=result.get("rolling_origin")
+        if scoring:
+            result.update({k:scoring[k] for k in ("mae","rmse","mape")})
+            result["evaluation_protocol"]=scoring.get("validation_method","rolling-origin h-step")
+        else:
+            result.update({"mae":None,"rmse":None,"mape":None})
+            result["evaluation_protocol"]="unavailable"
+    return results
 
 def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=None,future_covariates_path=None):
     frame=pd.read_csv(path,index_col=0,parse_dates=True)
