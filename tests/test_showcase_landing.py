@@ -17,12 +17,15 @@ def _client(monkeypatch, tmp_path=None):
     return TestClient(app)
 
 
-def test_landing_page_exposes_demo_launch_links_and_walkthrough_video(monkeypatch):
+def test_landing_page_exposes_demo_links_and_walkthrough_video(monkeypatch):
     client=_client(monkeypatch)
     response=client.get("/")
     assert response.status_code==200
-    assert 'href="/workbench" target="_blank"' in response.text
-    assert 'href="/healthcare-demo" target="_blank"' in response.text
+    assert 'href="/workbench"' in response.text
+    assert 'href="/healthcare-demo"' in response.text
+    assert 'id="demos"' not in response.text
+    assert 'target="_blank"' not in response.text
+    assert 'github.com' not in response.text
     assert 'src="https://d2ol7oe51mr4n9.cloudfront.net/' in response.text
     assert "<iframe" not in response.text
 

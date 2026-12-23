@@ -84,7 +84,7 @@ The workbench offers every adapter whose optional packages are installed in the 
 
 ## Landing page and free Render showcase
 
-`/` serves a dark-themed landing page with the walkthrough video beside the hero copy and launch cards that open each live demo full screen in a new window:
+`/` serves a dark-themed landing page with the walkthrough video beside the hero copy and direct links to each live demo:
 
 - **Forecasting Workbench** — `/workbench` (one-click live sample forecast or CSV upload, diagnostics, h-step rolling-origin backtests, resumable approvals, forecast chart and CSV export; only model adapters whose packages are installed in the deployment are offered)
 - **Healthcare Command Centre** — `/healthcare-demo` (eye-friendly light-grey command centre with RAG status colours: 7/14-day demand forecast and 80% intervals, chair-capacity outlook, operational risk panel, model comparison and methodology disclosure; clickable charts/KPIs/risk rows drill down to the raw synthetic rows with search, pagination and CSV export; connector architecture section with FHIR R4 and HL7 v2 sandbox mappers, six integration protocols, five priority pilot systems and a source-system integration matrix)

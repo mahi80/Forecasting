@@ -17,7 +17,6 @@
       <span><b>Forecast<span>IQ</span></b><small>DEMO SHOWCASE</small></span>
     </a>
     <nav class="lp-links" aria-label="Primary">
-      <a href="#demos">Demos</a>
       <a href="#walkthrough">Walkthrough</a>
       {% if simple_auth %}<a href="/logout">Sign out</a>{% endif %}
     </nav>
@@ -28,10 +27,9 @@
       <div class="lp-hero-copy">
         <div class="lp-eyebrow"><span class="lp-eyebrow-line"></span> MULTIVARIATE FORECASTING · CAPACITY INTELLIGENCE</div>
         <h1>Forecast demand. <em>Plan capacity.</em><br>In one place.</h1>
-        <p class="lp-lede">Explore two interactive demonstrations below: a full human-in-the-loop multivariate forecasting workbench, and a healthcare capacity command centre built on reproducible synthetic infusion data.</p>
+        <p class="lp-lede">Explore two fully interactive demonstrations: a full human-in-the-loop multivariate forecasting workbench, and a healthcare capacity command centre with a what-if simulator built on reproducible synthetic infusion data.</p>
         <div class="lp-cta">
-          <a class="lp-btn primary" href="#demos">Explore the demos</a>
-          <a class="lp-btn ghost" href="/healthcare-demo">Open healthcare demo ↗</a>
+          <a class="lp-btn primary" href="/healthcare-demo">Open healthcare demo ↗</a>
           <a class="lp-btn ghost" href="/workbench">Open forecasting workbench ↗</a>
         </div>
         <ul class="lp-highlights">
@@ -40,6 +38,7 @@
           <li><b>h-step</b><span>rolling-origin backtests</span></li>
           <li><b>100%</b><span>synthetic demo data</span></li>
         </ul>
+        <p class="lp-disclaimer">Healthcare metrics are computed on generated synthetic data and are not evidence of real-world clinical performance or a production medical device.</p>
       </div>
 
       <div class="lp-hero-media" id="walkthrough">
@@ -57,36 +56,6 @@
       </div>
     </section>
 
-    <section class="lp-section" id="demos">
-      <div class="lp-section-head">
-        <div>
-          <span class="lp-kicker">LAUNCH A DEMO</span>
-          <h2>Open a live app full screen</h2>
-          <p>Each demo opens on its own in a new window.</p>
-        </div>
-      </div>
-
-      <div class="lp-launch-grid">
-        <a class="lp-launch-card teal" href="/workbench" target="_blank" rel="noopener">
-          <span class="lp-launch-icon" aria-hidden="true">⌁</span>
-          <span class="lp-launch-copy">
-            <b>Forecasting Workbench</b>
-            <small>Live sample forecast · CSV upload · rolling-origin backtests · approvals · charts</small>
-          </span>
-          <span class="lp-launch-cta">Open full screen <i aria-hidden="true">↗</i></span>
-        </a>
-        <a class="lp-launch-card violet" href="/healthcare-demo" target="_blank" rel="noopener">
-          <span class="lp-launch-icon" aria-hidden="true">✦</span>
-          <span class="lp-launch-copy">
-            <b>Healthcare Command Centre</b>
-            <small>Infusion chair demand · capacity pressure · operational signals</small>
-          </span>
-          <span class="lp-launch-cta">Open full screen <i aria-hidden="true">↗</i></span>
-        </a>
-      </div>
-
-      <p class="lp-disclaimer">Healthcare metrics are computed on generated synthetic data and are not evidence of real-world clinical performance or a production medical device.</p>
-    </section>
   </main>
 
   <footer class="lp-footer">
