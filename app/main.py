@@ -22,6 +22,7 @@ from demos.healthcare.run_demo import run as run_healthcare_demo
 from demos.healthcare.connectors import get_connector_catalog
 from .healthcare_simulator import router as healthcare_simulator_router
 from .healthcare_flow_simulation import router as healthcare_flow_simulation_router
+from .healthcare_decision_intelligence import build_decision_intelligence
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -136,6 +137,46 @@ def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","op
 @app.get("/healthcare-simulator",response_class=HTMLResponse)
 def healthcare_simulator_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse(request,"healthcare_simulator.html")
+
+
+@app.get("/api/healthcare-decision-intelligence")
+def healthcare_decision_intelligence(
+    chairs: int | None = None,
+    nurses: int = 8,
+    pharmacists: int = 2,
+    demand_multiplier: float = 1.0,
+    duration_multiplier: float = 1.0,
+    extra_operating_hours: float = 0.0,
+    replications: int = 10,
+    seed: int = 42,
+    budget_per_day: float = 1800.0,
+    one_time_setup_cost: float = 5000.0,
+    chair_hour_cost: float = 42.0,
+    nurse_hour_cost: float = 48.0,
+    pharmacy_station_hour_cost: float = 36.0,
+    overtime_hour_cost: float = 72.0,
+    contribution_per_visit: float = 185.0,
+    user=Depends(require_roles("viewer","operator","reviewer")),
+):
+    return build_decision_intelligence(
+        chairs=chairs,
+        nurses=nurses,
+        pharmacists=pharmacists,
+        demand_multiplier=demand_multiplier,
+        duration_multiplier=duration_multiplier,
+        extra_operating_hours=extra_operating_hours,
+        replications=replications,
+        seed=seed,
+        budget_per_day=budget_per_day,
+        one_time_setup_cost=one_time_setup_cost,
+        cost_overrides={
+            "chair_hour": chair_hour_cost,
+            "nurse_hour": nurse_hour_cost,
+            "pharmacy_station_hour": pharmacy_station_hour_cost,
+            "overtime_hour": overtime_hour_cost,
+            "contribution_per_completed_visit": contribution_per_visit,
+        },
+    )
 
 
 @lru_cache(maxsize=1)

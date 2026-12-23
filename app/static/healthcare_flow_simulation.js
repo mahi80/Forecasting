@@ -7,6 +7,14 @@
   };
   const dateLabel = (value) => new Date(value + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+  const profileBadge = (value) => {
+    const key = String(value ?? "").toLowerCase();
+    if (!key) return "—";
+    if (key === "short" || key === "standard" || key === "extended") {
+      return '<span class="flow-profile-badge profile-' + key + '">' + key.charAt(0).toUpperCase() + key.slice(1) + "</span>";
+    }
+    return esc(value);
+  };
   const palette = {
     mean: "#0d7a70",
     p90: "#565ab8",
@@ -133,6 +141,10 @@
       const data = await response.json();
       if (seq !== flowSeq) return;
       renderFlow(data);
+      window.__infusionFlowData = data;
+      document.dispatchEvent(new CustomEvent("infusioniq:flow-updated", {
+        detail: { payload: data, config: scenarioDetail ? scenarioDetail.config : null }
+      }));
     } catch (error) {
       if (error && error.name === "AbortError") return;
       if (seq !== flowSeq) return;
@@ -231,6 +243,17 @@
     $("flow-throughput").innerHTML = fmt(summary.mean_daily_throughput) + "<small>/day</small>";
     $("flow-overtime").innerHTML = fmt(summary.mean_overtime_hours_per_day, 2) + "<small>h/day</small>";
     $("flow-util").innerHTML = fmt(summary.mean_chair_utilisation_percent) + "<small>%</small>";
+    const cancellations = Number(summary.mean_daily_cancellations);
+    const noShows = Number(summary.mean_daily_no_shows);
+    if (Number.isFinite(cancellations) && Number.isFinite(noShows)) {
+      $("flow-cancellations").innerHTML = fmt(cancellations + noShows) + "<small>/day</small>";
+      $("flow-cancellations-note").textContent = "Cancel " + fmt(cancellations) + " · no-show " + fmt(noShows) + " per day (synthetic)";
+    } else {
+      $("flow-cancellations").innerHTML = "—";
+      $("flow-cancellations-note").textContent = "Cancellations / no-shows not returned by the service";
+    }
+    $("flow-centre-time").innerHTML = fmt(summary.mean_time_in_centre_minutes) + "<small>min</small>";
+    $("flow-centre-note").textContent = "Arrival to discharge per patient · synthetic run";
     setKpiStatus("flow-kpi-wait", "flow-wait-pill", waitStatus);
     setKpiStatus("flow-kpi-p90", "flow-p90-pill", p90Status);
     setKpiStatus("flow-kpi-overtime", "flow-overtime-pill", overtimeStatus);
@@ -241,31 +264,36 @@
 
     renderFlowChart(data.daily);
 
-    $("flow-daily-body").innerHTML = data.daily.map((row) => {
+    $("flow-daily-body").innerHTML = data.daily.length ? data.daily.map((row) => {
       const overtimeClass = row.overtime_hours > 0 ? "flow-overtime-cell" : "";
+      const utilisation = row.chair_utilisation_percent != null ? row.chair_utilisation_percent : row.utilisation_percent;
       return "<tr><td><b>" + esc(dateLabel(row.date)) + "</b></td>"
-        + "<td>" + esc(row.arrivals) + "</td>"
-        + "<td>" + esc(row.completed) + "</td>"
+        + "<td>" + esc(row.scheduled ?? "—") + "</td>"
+        + "<td>" + esc(row.arrivals ?? "—") + "</td>"
+        + "<td>" + esc(row.cancellations ?? "—") + "</td>"
+        + "<td>" + esc(row.no_shows ?? "—") + "</td>"
+        + "<td>" + esc(row.completed ?? "—") + "</td>"
         + "<td>" + fmt(row.mean_wait_minutes) + " min</td>"
         + "<td>" + fmt(row.p90_wait_minutes) + " min</td>"
-        + "<td>" + fmt(row.chair_utilisation_percent) + "%</td>"
+        + "<td>" + fmt(utilisation) + "%</td>"
         + '<td class="' + overtimeClass + '">' + fmt(row.overtime_hours, 2) + " h</td></tr>";
-    }).join("");
+    }).join("") : '<tr><td colspan="10">No simulated days returned for this scenario.</td></tr>';
 
     const timeline = data.sample_timeline || [];
     $("flow-timeline-note").textContent = "First simulated day · " + timeline.length + " visit" + (timeline.length === 1 ? "" : "s") + " · replication 1";
     $("flow-timeline-body").innerHTML = timeline.length
       ? timeline.map((row) => {
         return "<tr><td><b>" + esc(row.patient) + "</b></td>"
+          + "<td>" + profileBadge(row.complexity) + "</td>"
           + "<td>" + fmt(row.arrival_hour, 2) + " h</td>"
           + "<td>" + fmt(row.assessment_complete_hour, 2) + " h</td>"
           + "<td>" + fmt(row.pharmacy_ready_hour, 2) + " h</td>"
           + "<td>" + fmt(row.treatment_start_hour, 2) + " h</td>"
-          + "<td>Chair " + esc(row.chair) + "</td>"
+          + "<td>Chair " + esc(row.chair ?? "—") + "</td>"
           + "<td>" + fmt(row.discharge_hour, 2) + " h</td>"
           + "<td>" + fmt(row.wait_minutes) + " min</td></tr>";
       }).join("")
-      : '<tr><td colspan="8">No sample visits returned for this scenario.</td></tr>';
+      : '<tr><td colspan="9">No sample visits returned for this scenario.</td></tr>';
   }
 
   function renderFlowError(message) {
@@ -279,18 +307,20 @@
     const status = $("flow-status");
     status.classList.add("is-error");
     status.textContent = "Patient-flow simulation unavailable: " + message;
-    ["flow-kpi-wait", "flow-kpi-p90", "flow-kpi-throughput", "flow-kpi-overtime", "flow-kpi-util"].forEach((id) => {
+    ["flow-kpi-wait", "flow-kpi-p90", "flow-kpi-throughput", "flow-kpi-overtime", "flow-kpi-util", "flow-kpi-cancellations", "flow-kpi-centre"].forEach((id) => {
       $(id).className = "flow-kpi";
     });
-    ["flow-mean-wait", "flow-p90-wait", "flow-throughput", "flow-overtime", "flow-util"].forEach((id) => {
+    ["flow-mean-wait", "flow-p90-wait", "flow-throughput", "flow-overtime", "flow-util", "flow-cancellations", "flow-centre-time"].forEach((id) => {
       $(id).textContent = "—";
     });
+    $("flow-cancellations-note").textContent = "Appointment attrition unavailable";
+    $("flow-centre-note").textContent = "Time in centre unavailable";
     ["flow-wait-pill", "flow-p90-pill", "flow-overtime-pill", "flow-util-pill"].forEach((id) => {
       $(id).className = "status-pill";
       $(id).textContent = "—";
     });
-    $("flow-daily-body").innerHTML = '<tr><td colspan="7">Flow simulation unavailable. Check the application logs.</td></tr>';
-    $("flow-timeline-body").innerHTML = '<tr><td colspan="8">Flow simulation unavailable.</td></tr>';
+    $("flow-daily-body").innerHTML = '<tr><td colspan="10">Flow simulation unavailable. Check the application logs.</td></tr>';
+    $("flow-timeline-body").innerHTML = '<tr><td colspan="9">Flow simulation unavailable.</td></tr>';
     $("flow-timeline-note").textContent = "Unavailable";
   }
 
@@ -308,6 +338,10 @@
       const detail = event.detail || {};
       if (!detail.config) return;
       scenarioDetail = detail;
+      const baseDuration = Number(detail.defaultDurationHours);
+      if (Number.isFinite(baseDuration) && baseDuration > 0) {
+        window.__infusionFlowBaseDuration = baseDuration;
+      }
       updateScenarioChip(detail);
       scheduleFlow(280);
     });
