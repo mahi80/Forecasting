@@ -32,13 +32,22 @@
     });
   };
   const render = (data) => {
+    window.__infusionFlowData = data;
+    window.dispatchEvent(new CustomEvent("infusioniq:flow-updated"));
     const s = data.summary;
     $("flow-mean-wait").textContent = fmt(s.mean_wait_minutes) + " min";
     $("flow-p90-wait").textContent = fmt(s.p90_wait_minutes) + " min";
     $("flow-throughput").textContent = fmt(s.mean_daily_throughput, 0);
     $("flow-overtime").textContent = fmt(s.mean_overtime_hours_per_day) + " h";
+    $("flow-cancellations").textContent = fmt(s.mean_daily_cancellations + s.mean_daily_no_shows, 1);
+    $("flow-centre-time").textContent = fmt(s.mean_time_in_centre_minutes) + " min";
+    if ($("queue-assessment")) {
+      $("queue-assessment").textContent = fmt(s.assessment_queue_minutes) + " min";
+      $("queue-pharmacy").textContent = fmt(s.pharmacy_queue_minutes) + " min";
+      $("queue-chair").textContent = fmt(s.chair_queue_minutes) + " min";
+    }
     $("flow-daily-body").innerHTML = data.daily.map(row =>
-      "<tr><td>" + row.date + "</td><td>" + row.arrivals + "</td><td>" + row.completed +
+      "<tr><td>" + row.date + "</td><td>" + row.scheduled + "</td><td>" + row.arrivals + "</td><td>" + row.cancellations + "</td><td>" + row.no_shows + "</td><td>" + row.completed +
       "</td><td>" + fmt(row.mean_wait_minutes) + " min</td><td>" + fmt(row.p90_wait_minutes) +
       " min</td><td>" + fmt(row.overtime_hours) + " h</td></tr>"
     ).join("");
@@ -54,6 +63,8 @@
       data: {
         labels: data.daily.map(row => new Date(row.date + "T00:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"})),
         datasets: [
+          {label:"95% simulation range · lower", data:data.daily.map(row=>row.wait_ci_low), borderColor:"transparent", pointRadius:0, borderWidth:0},
+          {label:"95% simulation range · upper", data:data.daily.map(row=>row.wait_ci_high), borderColor:"transparent", backgroundColor:"rgba(72,224,192,.10)", pointRadius:0, borderWidth:0, fill:"-1"},
           {label:"Mean wait", data:data.daily.map(row=>row.mean_wait_minutes), borderColor:"#48e0c0", backgroundColor:"rgba(72,224,192,.08)", borderWidth:2, tension:.3, pointRadius:2},
           {label:"P90 wait", data:data.daily.map(row=>row.p90_wait_minutes), borderColor:"#b7a0ff", borderDash:[5,4], borderWidth:2, tension:.3, pointRadius:2}
         ]
@@ -94,6 +105,6 @@
   $("run-flow-simulation").addEventListener("click", run);
   fetch("/api/healthcare-simulator", {headers:{Accept:"application/json"}})
     .then(response => { if (!response.ok) throw new Error("Could not read capacity baseline"); return response.json(); })
-    .then(data => { base = data; syncLabels(); run(); })
+    .then(data => { base = data; window.__infusionFlowBaseDuration = data.default_duration_hours; syncLabels(); run(); })
     .catch(error => setStatus(error.message, true));
 })();

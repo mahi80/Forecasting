@@ -6,7 +6,7 @@
   <title>InfusionIQ · Capacity Simulator</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link href="/static/healthcare.css" rel="stylesheet"><link href="/static/infusioniq-simulator.css" rel="stylesheet"><link href="/static/infusioniq-flow-simulation.css" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet"><link href="/static/infusioniq-simulator.css" rel="stylesheet"><link href="/static/infusioniq-flow-simulation.css" rel="stylesheet"><link href="/static/infusioniq-operations-twin.css" rel="stylesheet"><link href="/static/infusioniq-cto-copilot.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body class="hc-body">
@@ -58,15 +58,102 @@
         <article class="sim-kpi"><span>P90 DAILY WAIT</span><b id="flow-p90-wait">—</b><small>Tail waiting-time indicator</small></article>
         <article class="sim-kpi"><span>DAILY THROUGHPUT</span><b id="flow-throughput">—</b><small>Completed synthetic visits</small></article>
         <article class="sim-kpi"><span>MEAN OVERTIME</span><b id="flow-overtime">—</b><small>Hours per operating day</small></article>
+        <article class="sim-kpi"><span>DAILY CANCELLATIONS / NO-SHOWS</span><b id="flow-cancellations">—</b><small>Synthetic appointment attrition</small></article>
+        <article class="sim-kpi"><span>TIME IN CENTRE</span><b id="flow-centre-time">—</b><small>Arrival to discharge · minutes</small></article>
       </div>
       <div class="flow-chart-wrap"><canvas id="flow-chart" aria-label="Simulated daily mean and P90 patient waiting times"></canvas></div>
-      <div class="flow-table-wrap"><table class="scenario-table flow-daily-table"><thead><tr><th>DATE</th><th>ARRIVALS</th><th>COMPLETED</th><th>MEAN WAIT</th><th>P90 WAIT</th><th>OVERTIME</th></tr></thead><tbody id="flow-daily-body"><tr><td colspan="6">Run the simulation to see daily results.</td></tr></tbody></table></div>
+      <div class="flow-table-wrap"><table class="scenario-table flow-daily-table"><thead><tr><th>DATE</th><th>SCHEDULED</th><th>ARRIVALS</th><th>CANCEL</th><th>NO-SHOW</th><th>COMPLETED</th><th>MEAN WAIT</th><th>P90 WAIT</th><th>OVERTIME</th></tr></thead><tbody id="flow-daily-body"><tr><td colspan="9">Run the simulation to see daily results.</td></tr></tbody></table></div>
       <details class="flow-timeline"><summary>Inspect sample synthetic patient journeys</summary><div class="flow-table-wrap"><table class="scenario-table"><thead><tr><th>SIMULATED ID</th><th>ARRIVAL</th><th>ASSESSMENT READY</th><th>DRUG READY</th><th>INFUSION START</th><th>DISCHARGE</th><th>WAIT</th></tr></thead><tbody id="flow-timeline-body"><tr><td colspan="7">No sample journey yet.</td></tr></tbody></table></div></details>
-      <p class="flow-disclaimer">Prototype limitation: this is a synthetic resource-constrained DES, not a facility-calibrated twin. Arrival and service-time distributions are illustrative. Staffing skill mix, chair compatibility, treatment-specific protocols, breaks, cancellations and real-time integrations are not yet modelled. Validate all assumptions with operational owners before decision use.</p>
+      <p class="flow-disclaimer">Prototype limitation: this is a synthetic resource-constrained DES, not a facility-calibrated twin. Arrival and service-time distributions are illustrative. Staffing skill mix, chair compatibility, treatment-specific protocols, breaks and real-time integrations are not yet modelled. Cancellations and no-shows are illustrative synthetic rates, not facility estimates. Validate all assumptions with operational owners before decision use.</p>
+    </section>
+    <section class="panel twin-floor-panel" aria-labelledby="twin-floor-title">
+      <div class="panel-heading"><div><span class="section-kicker">06 / OPERATIONAL RESOURCE TWIN</span><h3 id="twin-floor-title">Infusion floor · simulated live view</h3><p>Replay a sample patient journey and inspect resource allocation from the latest synthetic run.</p></div><span class="panel-chip">SIMULATED STATE · NOT LIVE</span></div>
+      <div class="floor-stage-grid" id="floor-stage-grid">
+        <article class="floor-stage"><span>01 · ARRIVAL</span><b id="stage-arrival">—</b><small>Patients entering</small></article>
+        <article class="floor-stage"><span>02 · ASSESSMENT</span><b id="stage-assessment">—</b><small>Nursing assessment</small></article>
+        <article class="floor-stage"><span>03 · PHARMACY</span><b id="stage-pharmacy">—</b><small>Preparation queue</small></article>
+        <article class="floor-stage"><span>04 · INFUSION</span><b id="stage-infusion">—</b><small>Chair assignment</small></article>
+        <article class="floor-stage"><span>05 · DISCHARGE</span><b id="stage-discharge">—</b><small>Completed journeys</small></article>
+      </div>
+      <div class="floor-replay-bar"><div><b>Patient journey replay</b><small id="replay-caption">Run the flow simulation to load sample journeys.</small></div><button id="replay-journeys" class="ghost-btn" type="button" disabled>▶ Replay journey</button></div>
+      <div id="journey-lanes" class="journey-lanes"><div class="journey-empty">Sample journeys will appear after a simulation run.</div></div>
+      <div class="queue-breakdown"><div><span>ASSESSMENT QUEUE</span><b id="queue-assessment">—</b></div><div><span>PHARMACY QUEUE</span><b id="queue-pharmacy">—</b></div><div><span>CHAIR QUEUE</span><b id="queue-chair">—</b></div></div>
+      <div class="resource-twin-grid">
+        <div class="resource-block"><div class="resource-heading"><b>Infusion chairs</b><span id="chair-resource-count">—</span></div><div id="chair-resource-grid" class="resource-grid"></div></div>
+        <div class="resource-block"><div class="resource-heading"><b>Nursing team</b><span id="nurse-resource-count">—</span></div><div id="nurse-resource-grid" class="resource-grid"></div></div>
+        <div class="resource-block"><div class="resource-heading"><b>Pharmacy stations</b><span id="pharmacy-resource-count">—</span></div><div id="pharmacy-resource-grid" class="resource-grid"></div></div>
+      </div>
+      <p class="flow-disclaimer">Resource states are a snapshot inferred from the sample synthetic run, not a live occupancy feed. Nurse skill labels and chair compatibility are placeholders pending facility workflow configuration.</p>
+    </section>
+    <section class="panel simulation-lab-panel" aria-labelledby="simulation-lab-title">
+      <div class="panel-heading"><div><span class="section-kicker">07 / SIMULATION LABORATORY</span><h3 id="simulation-lab-title">Compare operating policies</h3><p>Compare the current scenario with a resource-augmented alternative using identical seeded assumptions.</p></div><span class="panel-chip">MONTE CARLO · SCENARIO TEST</span></div>
+      <div class="policy-controls">
+        <label class="flow-control"><span>Additional chairs</span><output id="policy-chairs-out">+2</output><input id="policy-chairs" type="range" min="0" max="8" value="2"></label>
+        <label class="flow-control"><span>Additional nurses</span><output id="policy-nurses-out">+2</output><input id="policy-nurses" type="range" min="0" max="8" value="2"></label>
+        <label class="flow-control"><span>Additional pharmacy stations</span><output id="policy-pharmacy-out">+1</output><input id="policy-pharmacy" type="range" min="0" max="4" value="1"></label>
+      </div>
+      <div class="floor-replay-bar"><div><b>Baseline vs alternative policy</b><small>Paired seed ranges · confidence bands from daily replications</small></div><button id="compare-policies" class="ghost-btn" type="button">⇄ Compare policies</button></div>
+      <div id="policy-status" class="flow-status">Run the simulation, then compare an alternative resource policy.</div>
+      <div class="policy-results-grid">
+        <article class="policy-result"><span>BASELINE MEAN WAIT</span><b id="policy-base-wait">—</b><small id="policy-base-ci">95% simulation interval</small></article>
+        <article class="policy-result"><span>ALTERNATIVE MEAN WAIT</span><b id="policy-alt-wait">—</b><small id="policy-alt-ci">95% simulation interval</small></article>
+        <article class="policy-result"><span>WAITING-TIME CHANGE</span><b id="policy-wait-delta">—</b><small>Alternative vs baseline</small></article>
+        <article class="policy-result"><span>THROUGHPUT CHANGE</span><b id="policy-throughput-delta">—</b><small>Visits per operating day</small></article>
+      </div>
+      <div class="policy-chart-wrap"><canvas id="policy-chart" aria-label="Baseline and alternative patient waiting time comparison with simulation confidence intervals"></canvas></div>
+      <p class="flow-disclaimer">Intervals represent variation across synthetic replications, not statistical confidence intervals from real patient observations. Alternative-policy results are scenario experiments, not recommendations or staffing directives.</p>
+    </section>
+    <section class="panel twin-sync-panel" aria-labelledby="twin-sync-title">
+      <div class="panel-heading"><div><span class="section-kicker">08 / TWIN SYNCHRONISATION READINESS</span><h3 id="twin-sync-title">Data connectivity & model governance</h3><p>Integration readiness checklist for a future facility-connected twin.</p></div><span class="panel-chip">OFFLINE SANDBOX</span></div>
+      <div class="sync-status-strip"><span class="sync-indicator"></span><div><b>Synthetic sandbox only</b><small>No EHR, ADT, pharmacy, staffing or IoT source is connected.</small></div><span class="sync-freshness">NO LIVE FEED</span></div>
+      <div class="sync-readiness-grid">
+        <div><b>Patient / ADT events</b><span>FHIR / HL7 feed · not connected</span></div>
+        <div><b>Scheduling & appointments</b><span>Arrival, cancellation and no-show events · not connected</span></div>
+        <div><b>Staffing & skills</b><span>Roster, role, shift and skill validation · not connected</span></div>
+        <div><b>Pharmacy & inventory</b><span>Medication readiness and stock events · not connected</span></div>
+        <div><b>Equipment / chair telemetry</b><span>Occupancy and maintenance events · not connected</span></div>
+        <div><b>Model monitoring</b><span>Calibration, drift and reconciliation · not configured</span></div>
+      </div>
+      <p class="flow-disclaimer">This panel documents integration status only. It does not poll external systems, receive patient information or imply that the simulator is synchronised with a real hospital.</p>
+    </section>
+    <section class="panel cto-copilot-panel" aria-labelledby="cto-copilot-title">
+      <div class="panel-heading"><div><span class="section-kicker">09 / DECISION INTELLIGENCE</span><h3 id="cto-copilot-title">InfusionIQ operations copilot</h3><p>Turn a demand and capacity scenario into an explainable operational risk assessment and a resource-mix experiment.</p></div><span class="panel-chip">SYNTHETIC DECISION SUPPORT</span></div>
+      <div class="copilot-prompt-row"><label for="copilot-prompt">Describe a what-if scenario</label><div><input id="copilot-prompt" type="text" value="What if demand rises 20% and 2 nurses are unavailable?" placeholder="e.g. Demand +20%, two nurses unavailable"><button id="apply-copilot-prompt" class="ghost-btn" type="button">Apply scenario</button></div><small>Rule-based scenario parser for demand uplift and nurse absence; the simulation and optimiser calculate the outcomes.</small></div>
+      <div class="copilot-inputs">
+        <label class="flow-control"><span>Demand uplift</span><output id="copilot-demand-out">1.20×</output><input id="copilot-demand" type="range" min="0.7" max="1.8" step="0.05" value="1.2"></label>
+        <label class="flow-control"><span>Daily resource budget · USD</span><output id="copilot-budget-out">$1,800</output><input id="copilot-budget" type="range" min="300" max="4000" step="100" value="1800"></label>
+        <label class="flow-control"><span>Simulation replications</span><output id="copilot-reps-out">10</output><input id="copilot-reps" type="range" min="5" max="20" step="5" value="10"></label>
+        <label class="flow-control"><span>Unavailable nurses</span><output id="copilot-absence-out">0</output><input id="copilot-absence" type="range" min="0" max="5" step="1" value="0"></label>
+      <div class="copilot-cost-inputs">
+        <label>Chair / hour <input id="cost-chair" type="number" min="0" max="1000" step="1" value="42"></label>
+        <label>Nurse / hour <input id="cost-nurse" type="number" min="0" max="1000" step="1" value="48"></label>
+        <label>Pharmacy station / hour <input id="cost-pharmacy" type="number" min="0" max="1000" step="1" value="36"></label>
+        <label>Overtime / hour <input id="cost-overtime" type="number" min="0" max="2000" step="1" value="72"></label>
+        <label>Contribution / completed visit <input id="cost-contribution" type="number" min="0" max="5000" step="5" value="185"></label>
+        <label>One-time implementation cost <input id="cost-setup" type="number" min="0" max="1000000" step="500" value="5000"></label>
+      </div>
+      </div>
+      <div class="copilot-actions"><div><b>Ask the operations copilot</b><small>Example: What if demand rises 20% and capacity stays fixed?</small></div><button id="run-copilot" class="primary-btn" type="button">Analyse scenario ↗</button></div>
+      <div id="copilot-status" class="flow-status">Ready · all figures are generated from reproducible synthetic scenarios.</div>
+      <div class="copilot-risk-card"><div><span class="risk-kicker">PREDICTED OPERATIONAL RISK</span><b id="copilot-risk">—</b></div><div><small>Peak day</small><strong id="copilot-peak-date">—</strong></div><div><small>Peak P90 wait</small><strong id="copilot-peak-wait">—</strong></div><p id="copilot-explanation">Run an analysis to identify the dominant bottleneck.</p><ul id="copilot-actions-list" class="copilot-actions-list"></ul></div>
+      <div class="copilot-grid">
+        <div class="copilot-block"><span class="section-kicker">BOTTLENECK DIAGNOSIS</span><div id="copilot-bottlenecks" class="copilot-bottlenecks"></div></div>
+        <div class="copilot-block"><span class="section-kicker">OPTIMISED RESOURCE MIX</span><div id="copilot-policy" class="copilot-policy"><p>Optimisation results will appear here.</p></div><small id="copilot-solver" class="copilot-muted"></small><div class="copilot-alternatives"><b>Top feasible alternatives</b><div id="copilot-alternatives-list"></div></div></div>
+      </div>
+      <div class="copilot-results">
+        <article><span>WAITING-TIME CHANGE</span><b id="copilot-wait-delta">—</b></article>
+        <article><span>THROUGHPUT CHANGE</span><b id="copilot-throughput-delta">—</b></article>
+        <article><span>EST. NET DAILY IMPACT</span><b id="copilot-net-impact">—</b></article>
+        <article><span>EST. PAYBACK</span><b id="copilot-payback">—</b></article>
+      </div>
+      <details class="copilot-details"><summary>Financial assumptions & model trust</summary><div class="copilot-assumptions"><div id="copilot-costs"></div><div id="copilot-validation"></div><div id="copilot-profile"></div></div></details>
+      <p class="flow-disclaimer">This copilot is a scenario-analysis prototype, not an autonomous clinical or staffing authority. Optimisation is limited to resource counts and illustrative costs. It does not assign named staff, prescribe treatment, or execute schedule changes. Synthetic assumptions must be calibrated with facility data and reviewed by operations, clinical and finance owners.</p>
     </section>
     <footer class="dashboard-footer"><div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div><div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div><a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a></footer>
   </main>
 </div>
 <script src="/static/infusioniq-simulator.js"></script>
 <script src="/static/infusioniq-flow-simulation.js"></script>
+<script src="/static/infusioniq-operations-twin.js"></script>
+<script src="/static/infusioniq-cto-copilot.js"></script>
 </body></html>

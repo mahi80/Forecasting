@@ -6,12 +6,21 @@ def test_flow_simulation_is_reproducible_and_returns_patient_flow_metrics():
     second = build_flow_simulation(replications=5, seed=7)
 
     assert first == second
-    assert first["model"] == "Resource-constrained patient-flow DES"
+    assert "synthetic arrival waves" in first["model"]
+    assert first["synthetic_profile"]["treatment_mix"]["extended"] > 0
+    assert first["synthetic_profile"]["provenance"].startswith("Designed illustrative assumptions")
     assert len(first["daily"]) == 14
     assert first["assumptions"]["replications"] == 5
     assert first["summary"]["mean_wait_minutes"] >= 0
     assert first["summary"]["p90_wait_minutes"] >= 0
     assert first["summary"]["mean_daily_throughput"] > 0
+    assert first["summary"]["mean_daily_cancellations"] >= 0
+    assert first["summary"]["mean_daily_no_shows"] >= 0
+    assert first["summary"]["mean_time_in_centre_minutes"] >= 0
+    assert first["summary"]["mean_wait_ci_low"] <= first["summary"]["mean_wait_ci_high"]
+    assert first["daily"][0]["scheduled"] >= first["daily"][0]["arrivals"]
+    assert first["daily"][0]["cancellations"] + first["daily"][0]["no_shows"] <= first["daily"][0]["scheduled"]
+    assert first["resource_snapshot"]["chairs"]
     assert first["validation_status"].startswith("Synthetic assumptions only")
 
 
