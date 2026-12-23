@@ -67,7 +67,7 @@ def _simulate_replication(
             assessment_duration = float(np.clip(rng.lognormal(math.log(0.22), 0.22), 0.10, 0.55))
             prep_duration = float(np.clip(rng.lognormal(math.log(0.28 + 0.10 * complexity[patient_index]), 0.25), 0.10, 1.35))
             treatment_duration = float(np.clip(
-                rng.lognormal(math.log(max(0.5, float(day["duration_hours"]) * duration_multiplier)), 0.28),
+                rng.lognormal(math.log(max(0.5, float(day["duration_hours"]) * duration_multiplier * complexity_multiplier[patient_index])), 0.24),
                 0.5, 6.0,
             ))
 
@@ -106,7 +106,7 @@ def _simulate_replication(
                     "pharmacy_ready_hour": round(prep_end, 2),
                     "treatment_start_hour": round(treatment_start, 2),
                     "discharge_hour": round(treatment_end, 2),
-                    "chair": chair_index + 1,
+                    "chair": chair_index + 1,\n                    "complexity": ["short", "standard", "extended"][int(complexity[patient_index])],
                     "wait_minutes": round(wait * 60.0, 1),
                 })
 
