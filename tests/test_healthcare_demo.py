@@ -24,10 +24,16 @@ def test_demo_writes_metrics_holdout_and_forecast(tmp_path: Path):
     result = run(source, output, horizon=10)
 
     assert set(result["metrics"]) == {
-        "scheduled_appointments", "attended_visits", "chair_hours_used"
+        "scheduled_appointments", "attended_visits", "cancellations", "chair_hours_used"
     }
     assert (output / "metrics.json").exists()
     assert (output / "holdout_predictions.csv").exists()
+    assert set(result["models"]) == {"hist_gradient_boosting", "weekday_seasonal_naive"}
+    assert result["interval_evaluation"]["level_percent"] == 80
     forecast = pd.read_csv(output / "forecast.csv")
     assert len(forecast) == 10
-    assert forecast["forecast_method"].eq("weekday_seasonal_naive_reference").all()
+    assert forecast["forecast_method"].eq("recursive_hist_gradient_boosting").all()
+    assert (forecast["attended_visits_lower_80"] <= forecast["attended_visits"]).all()
+    assert (forecast["attended_visits"] <= forecast["attended_visits_upper_80"]).all()
+    assert (forecast["chair_hours_used_lower_80"] <= forecast["chair_hours_used"]).all()
+    assert set(forecast["risk_level"]).issubset({"capacity_watch", "high_utilization", "within_reference"})

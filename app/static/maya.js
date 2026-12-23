@@ -70,13 +70,13 @@
     }
     if (/(health|capacity|chair|infusion|clinic|patient|hospital|utilization)/.test(q)) {
       return {
-        text: "Healthcare check: the command centre tracks scheduled appointments, attended visits and chair-hour utilization on deterministic synthetic infusion data. It flags peak pressure days and shows a 14-day projection with a synthetic-data disclosure.\n\nOpen the Healthcare Command Centre tab to explore it.",
+        text: "Healthcare check: the command centre forecasts scheduled appointments, attended visits, cancellations and chair-hours on deterministic synthetic infusion data. It shows an 80% prediction interval, a capacity-risk panel with flagged dates, a seasonal-naive comparison and methodology disclosures.\n\nOpen the Healthcare Command Centre tab to explore it.",
         tag: "SYNTHETIC DATA ONLY"
       };
     }
     if (/(assess|going on|status|summary|overview|report|brief|everything|happening|what.*up)/.test(q)) {
       return {
-        text: "Assessment (demo snapshot):\n- Forecasting: rolling-origin h-step metrics, carry-forward covariates and out-of-sample interval coverage are in place.\n- Healthcare: capacity, chair utilization and peak-pressure signals are simulated on synthetic data.\n- Reminders: Chat, Email and Teams are mock channels only - no real messages are sent.\n\nAsk me about forecast quality, healthcare capacity, or send a mock reminder.",
+        text: "Assessment (demo snapshot):\n- Forecasting: rolling-origin h-step metrics, carry-forward covariates and out-of-sample interval coverage are in place.\n- Healthcare: 14-day visit and chair-hour forecasts with 80% confidence bands, capacity-risk signals and an accuracy comparison on synthetic data.\n- Reminders: Chat, Email and Teams are mock channels only - no real messages are sent.\n\nAsk me about forecast quality, healthcare capacity, or send a mock reminder.",
         tag: "MOCK ASSESSMENT"
       };
     }

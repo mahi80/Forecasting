@@ -19,10 +19,11 @@
         <span><b>infusion<span>IQ</span></b><small>CAPACITY INTELLIGENCE</small></span>
       </a>
       <div class="workspace-label">WORKSPACE</div>
-      <a class="nav-item active" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre <span class="nav-dot"></span></a>
+      <a class="nav-item active" href="#top"><span class="nav-icon">◫</span> Command centre <span class="nav-dot"></span></a>
       <a class="nav-item" href="#forecast"><span class="nav-icon">⌁</span> Demand forecast</a>
       <a class="nav-item" href="#capacity"><span class="nav-icon">▥</span> Capacity planning</a>
-      <a class="nav-item" href="#signals"><span class="nav-icon">⌁</span> Operational signals</a>
+      <a class="nav-item" href="#signals"><span class="nav-icon">◈</span> Operational risk</a>
+      <a class="nav-item" href="#model"><span class="nav-icon">◎</span> Model evaluation</a>
       <div class="sidebar-bottom">
         <div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div>
         <a class="nav-item muted" href="/">← All demos</a>
@@ -30,7 +31,7 @@
       </div>
     </aside>
 
-    <main class="main-content">
+    <main class="main-content" id="top">
       <header class="topbar">
         <div class="crumbs"><span>OPERATIONS</span><i>/</i><b>Command centre</b></div>
         <div class="top-actions"><span class="live-pill"><i></i> DEMO ENVIRONMENT</span><span class="avatar">IQ</span></div>
@@ -40,7 +41,7 @@
         <div>
           <div class="eyebrow"><span class="eyebrow-line"></span> INFUSION NETWORK OVERVIEW</div>
           <h1>Capacity, <em>in focus.</em></h1>
-          <p>See demand building. Plan capacity before the pressure hits.</p>
+          <p>See demand building. Plan chair capacity before pressure becomes an operational problem.</p>
         </div>
         <div class="heading-meta"><span class="calendar-icon">▦</span><div><small>DATA THROUGH</small><b id="as-of">Loading…</b></div><span class="synthetic-tag">SYNTHETIC DATA</span></div>
       </section>
@@ -48,38 +49,59 @@
       <section class="insight-banner">
         <div class="insight-orb"><span>✳</span></div>
         <div class="insight-copy"><span class="insight-kicker">CAPACITY INTELLIGENCE BRIEF</span><h2 id="insight-title">Your next two weeks, at a glance.</h2><p id="insight-copy">Preparing the operational outlook from the demonstration dataset…</p></div>
-        <div class="insight-side"><small>OUTLOOK WINDOW</small><b>14 <span>days</span></b><span class="insight-arrow">↗</span></div>
+        <div class="insight-side"><small>OUTLOOK WINDOW</small><b id="outlook-window">14 <span>days</span></b><span class="insight-arrow">↗</span></div>
       </section>
 
       <section class="kpi-grid" aria-label="Key performance indicators">
-        <article class="kpi-card"><div class="kpi-top"><span>FORECAST VISITS</span><span class="kpi-icon teal">↗</span></div><div class="kpi-value" id="kpi-visits">—</div><div class="kpi-foot"><span class="trend-up">NEXT 14 DAYS</span><span>Expected attendance</span></div><div class="sparkline" id="spark-visits"></div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>CHAIR UTILIZATION</span><span class="kpi-icon violet">◉</span></div><div class="kpi-value" id="kpi-util">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral" id="util-status">CAPACITY VIEW</span><span>Against recent capacity</span></div><div class="mini-meter"><span id="util-meter"></span></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>FORECAST VISITS</span><span class="kpi-icon teal">↗</span></div><div class="kpi-value" id="kpi-visits">—</div><div class="kpi-foot"><span class="trend-up">NEXT 14 DAYS</span><span>Expected attendance</span></div><div class="kpi-subtle" id="visits-subtle">—</div><div class="sparkline" id="spark-visits"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>CHAIR UTILIZATION</span><span class="kpi-icon violet">◉</span></div><div class="kpi-value" id="kpi-util">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral" id="util-status">CAPACITY VIEW</span><span>Against planned capacity</span></div><div class="mini-meter"><span id="util-meter"></span></div></article>
         <article class="kpi-card"><div class="kpi-top"><span>PEAK PRESSURE DAY</span><span class="kpi-icon amber">⌁</span></div><div class="kpi-value compact" id="kpi-peak">—</div><div class="kpi-foot"><span class="trend-warn" id="peak-util">—</span><span>Forecast chair utilization</span></div><div class="kpi-subtle" id="peak-date">Finding the busiest day…</div></article>
-        <article class="kpi-card"><div class="kpi-top"><span>ATTENDANCE WAPE</span><span class="kpi-icon blue">◎</span></div><div class="kpi-value" id="kpi-wape">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral">HOLDOUT EVALUATION</span><span>Lower is better</span></div><div class="kpi-subtle">Chronological last-20% benchmark</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>MODEL ACCURACY · WAPE</span><span class="kpi-icon blue">◎</span></div><div class="kpi-value" id="kpi-wape">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral">HOLDOUT EVALUATION</span><span>Lower is better</span></div><div class="kpi-subtle">Attended visits · chronological 80/20 holdout</div></article>
       </section>
 
       <section class="panel chart-panel" id="forecast">
-        <div class="panel-heading"><div><span class="section-kicker">01 / DEMAND SIGNAL</span><h3>Demand forecast</h3><p>Observed activity and the upcoming appointment outlook.</p></div><div class="chart-controls"><span class="legend-dot actual"></span><small>Observed</small><span class="legend-dot projected"></span><small>Forecast</small><div class="segmented"><button class="range-btn active" data-days="7">7D</button><button class="range-btn" data-days="14">14D</button></div></div></div>
-        <div class="chart-wrap"><canvas id="demand-chart" aria-label="Observed and forecast appointments chart"></canvas></div>
-        <div class="chart-foot"><span><i class="foot-dot"></i> Forecast uses weekday seasonal reference</span><span>Illustrative · not a live clinical system</span></div>
+        <div class="panel-heading"><div><span class="section-kicker">01 / DEMAND SIGNAL</span><h3>Demand forecast</h3><p>Observed attendance and the upcoming visit outlook with an 80% prediction interval.</p></div><div class="chart-controls"><span class="legend-dot actual"></span><small>Observed</small><span class="legend-dot projected"></span><small>Forecast</small><span class="legend-band"></span><small>80% interval</small><div class="segmented"><button class="range-btn" data-days="7">7D</button><button class="range-btn active" data-days="14">14D</button></div></div></div>
+        <div class="chart-wrap"><canvas id="demand-chart" aria-label="Observed and forecast attended visits chart with confidence band"></canvas></div>
+        <div class="chart-foot"><span><i class="foot-dot"></i> Recursive HistGradientBoosting · band from empirical holdout residuals</span><span>Illustrative synthetic data · not a live clinical system</span></div>
       </section>
 
       <section class="lower-grid">
         <article class="panel capacity-panel" id="capacity">
-          <div class="panel-heading"><div><span class="section-kicker">02 / RESOURCE PRESSURE</span><h3>Chair capacity outlook</h3><p>Forecast chair-hours against recent staffed capacity.</p></div><span class="panel-chip">HOURS / DAY</span></div>
-          <div class="chart-wrap capacity-chart"><canvas id="capacity-chart" aria-label="Chair hours versus capacity chart"></canvas></div>
-          <div class="capacity-legend"><span><i class="legend-square used"></i> Forecast chair-hours</span><span><i class="legend-square available"></i> Capacity reference</span></div>
+          <div class="panel-heading"><div><span class="section-kicker">02 / RESOURCE PRESSURE</span><h3>Chair capacity outlook</h3><p>Forecast chair-hours against projected staffed capacity by weekday.</p></div><span class="panel-chip">HOURS / DAY</span></div>
+          <div class="chart-wrap capacity-chart"><canvas id="capacity-chart" aria-label="Forecast chair hours versus planned capacity chart"></canvas></div>
+          <div class="capacity-legend"><span><i class="legend-square used"></i> Forecast chair-hours</span><span><i class="legend-square available"></i> Planned capacity</span></div>
+          <div class="capacity-summary" id="capacity-summary">Calculating capacity headroom…</div>
         </article>
-        <article class="panel model-panel">
-          <div class="panel-heading"><div><span class="section-kicker">03 / MODEL QUALITY</span><h3>Evaluation snapshot</h3><p>Out-of-time holdout performance.</p></div><span class="model-badge">BASELINE</span></div>
+        <article class="panel model-panel" id="model">
+          <div class="panel-heading"><div><span class="section-kicker">03 / MODEL QUALITY</span><h3>Evaluation snapshot</h3><p>Out-of-time holdout performance and benchmark.</p></div><span class="model-badge">HISTGB</span></div>
           <div class="model-score"><div><small>ATTENDED VISITS · WAPE</small><b id="model-wape">—</b></div><div class="score-ring" id="score-ring"><span id="score-label">—</span></div></div>
-          <div class="metric-list"><div><span>Mean absolute error</span><b id="model-mae">—</b></div><div><span>Root mean squared error</span><b id="model-rmse">—</b></div><div><span>Evaluation protocol</span><b>Chronological holdout</b></div></div>
-          <div class="model-note"><span>ⓘ</span><p>Metrics are computed on generated synthetic data. They are not evidence of real-world healthcare performance.</p></div>
+          <div class="metric-list">
+            <div><span>Mean absolute error</span><b id="model-mae">—</b></div>
+            <div><span>Root mean squared error</span><b id="model-rmse">—</b></div>
+            <div><span>80% interval coverage · visits</span><b id="coverage-attended">—</b></div>
+            <div><span>80% interval coverage · chair-hours</span><b id="coverage-chair">—</b></div>
+            <div><span>Evaluation protocol</span><b>Chronological 80/20 holdout</b></div>
+          </div>
+          <div class="comparison-block">
+            <span class="comparison-title">MODEL COMPARISON · ATTENDED VISITS</span>
+            <div class="comparison-table" id="comparison-table"></div>
+          </div>
+          <details class="methodology">
+            <summary>Methodology &amp; leakage controls</summary>
+            <div class="methodology-body">
+              <p id="method-protocol">—</p>
+              <p id="method-rows">—</p>
+              <p id="method-interval">—</p>
+              <ul id="method-leakage"></ul>
+            </div>
+          </details>
+          <div class="model-note"><span>ⓘ</span><p id="model-note-copy">Metrics are computed on generated synthetic data. They are not evidence of real-world healthcare performance.</p></div>
         </article>
       </section>
 
       <section class="panel signals-panel" id="signals">
-        <div class="panel-heading"><div><span class="section-kicker">04 / DECISION SUPPORT</span><h3>Operational signals</h3><p>Dates that may deserve a closer look in the planning huddle.</p></div><span class="panel-chip">NEXT 14 DAYS</span></div>
+        <div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL RISK</span><h3>Operational risk panel</h3><p>Dates that deserve management attention before the staffing plan is locked.</p></div><span class="panel-chip">NEXT 14 DAYS</span></div>
+        <div class="risk-summary" id="risk-summary"></div>
         <div id="signals-list" class="signals-list"><div class="loading-row">Reading the forecast horizon…</div></div>
         <div class="signals-disclaimer">Signals are planning prompts from synthetic aggregate data, not automated staffing or patient-care recommendations.</div>
       </section>

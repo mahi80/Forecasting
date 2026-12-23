@@ -142,18 +142,34 @@ def _healthcare_demo_payload():
         forecast=pd.read_csv(output/"forecast.csv")
     history=frame.tail(42).copy()
     history["utilization_percent"]=(history["chair_hours_used"]/history["available_chair_hours"].replace(0,float("nan"))*100).fillna(0).round(1)
-    recent_capacity=float(frame.tail(28)["available_chair_hours"].median())
-    forecast["capacity_reference_hours"]=round(recent_capacity,1)
-    forecast["utilization_percent"]=(forecast["chair_hours_used"]/recent_capacity*100).round(1)
+    history["cancellation_rate_percent"]=(history["cancellations"]/history["scheduled_appointments"].replace(0,float("nan"))*100).fillna(0).round(1)
+    forecast_columns=["date","scheduled_appointments","attended_visits","cancellations","chair_hours_used",
+                      "capacity_reference_hours","capacity_gap_hours","utilization_percent","risk_level",
+                      "forecast_step","scheduled_appointments_lower_80","scheduled_appointments_upper_80",
+                      "attended_visits_lower_80","attended_visits_upper_80","cancellations_lower_80",
+                      "cancellations_upper_80","chair_hours_used_lower_80","chair_hours_used_upper_80","forecast_method"]
+    history_columns=["date","scheduled_appointments","attended_visits","cancellations","chair_hours_used",
+                     "available_chair_hours","staffed_chairs","oncology_share","avg_duration_hours",
+                     "utilization_percent","cancellation_rate_percent"]
     return {
         "data_label":"Synthetic demonstration data",
+        "privacy_note":"Generated aggregate operational data only. No patient-level or real clinical records are used.",
         "as_of":str(frame["date"].iloc[-1]),
-        "history":history[["date","scheduled_appointments","attended_visits","chair_hours_used","available_chair_hours","staffed_chairs","utilization_percent"]].to_dict(orient="records"),
-        "forecast":forecast[["date","scheduled_appointments","attended_visits","chair_hours_used","capacity_reference_hours","utilization_percent"]].to_dict(orient="records"),
+        "history":history[history_columns].to_dict(orient="records"),
+        "forecast":forecast[forecast_columns].to_dict(orient="records"),
         "metrics":metrics["metrics"],
+        "model_comparison":metrics["models"],
+        "interval_evaluation":metrics["interval_evaluation"],
         "evaluation":metrics["evaluation"],
-        "forecast_method":"Weekday seasonal-naive reference",
-        "capacity_reference_hours":round(recent_capacity,1),
+        "backtest_protocol":metrics["backtest_protocol"],
+        "leakage_controls":metrics["leakage_controls"],
+        "forecast_method":metrics["forecast_method_label"],
+        "forecast_method_id":metrics["forecast_method"],
+        "horizon_days":int(len(forecast)),
+        "rows_total":metrics["rows_total"],
+        "rows_train":metrics["rows_train"],
+        "rows_test":metrics["rows_test"],
+        "data_warning":metrics["warning"],
     }
 
 

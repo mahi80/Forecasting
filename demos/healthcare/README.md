@@ -7,10 +7,10 @@ This demo is a complementary operational-planning capability. It does **not** pr
 ## What it demonstrates
 
 - Multivariate operational signals: scheduled appointments, attendance, cancellations, treatment mix, average infusion duration, staffed chairs and available chair-hours.
-- Three forecast targets: appointment demand, attended visits and chair-hours required.
-- A chronological holdout evaluation with MAE, RMSE and WAPE.
-- A transparent gradient-boosting baseline with lag, rolling-window and calendar features.
-- A future 14-day forecast with a clearly labelled illustrative capacity comparison.
+- Four forecast targets: scheduled appointments, attended visits, cancellations and chair-hours required.
+- A chronological holdout evaluation with MAE, RMSE and WAPE, plus a seasonal-naive baseline comparison and empirical 80% interval coverage.
+- A recursive HistGradientBoosting forecaster with lag, rolling-window and calendar features, lagged covariates and leakage controls.
+- A future 14-day forecast with 80% prediction intervals, capacity gaps, utilisation and risk levels.
 - Reproducible data generation; no real patient data or PHI is used.
 
 ## Quick start
@@ -46,9 +46,9 @@ All values are synthetic and generated from explicit assumptions. They are not r
 
 ## Modeling design
 
-The example trains separate HistGradientBoostingRegressor models for scheduled appointments, attended visits and chair-hours used. Features include lags (1, 7, 14, 28), rolling means, day-of-week, month and operational covariates. Evaluation uses the final 20% of the timeline as a chronological holdout; it is a demonstration baseline, not a production backtesting protocol.
+The example trains separate HistGradientBoostingRegressor models for scheduled appointments, attended visits, cancellations and chair-hours used. Features include lags (1, 7, 14, 28), rolling means, day-of-week, month and lagged operational covariates; same-day operational measurements are excluded to avoid leakage. Evaluation uses the final 20% of the timeline as a chronological holdout, compares against a weekday seasonal-naive lag-7 baseline, and reports 80% interval coverage calibrated on the first half of the holdout and evaluated on the second half. The operational forecast refits on all history and recurses over the horizon, widening interval bands by sqrt(step).
 
-For a production evaluation, use expanding-window / rolling-origin backtesting, compare against seasonal-naive and statistical baselines, calibrate prediction intervals, segment performance by facility and service line, and test for leakage and regime changes.
+For a production evaluation, add expanding-window / rolling-origin backtesting across multiple horizons, segment performance by facility and service line, and test for leakage and regime changes.
 
 ## Integration opportunity
 
@@ -67,7 +67,7 @@ This demo is intentionally a small, independently runnable showcase. The wider w
 
 - Synthetic data only; no clinical or operational efficacy claim.
 - Single-series demonstration; multi-facility hierarchical forecasting is a next step.
-- Point forecasts only in this baseline; no calibrated prediction intervals.
+- Prediction intervals are empirical 80% holdout-residual bands from synthetic data, not clinically validated uncertainty estimates.
 - No patient-level features, identifiers or clinical recommendations.
 - Not validated for clinical use, production deployment or regulatory compliance.
 
@@ -75,9 +75,10 @@ This demo is intentionally a small, independently runnable showcase. The wider w
 ## Interactive command-centre experience
 
 Run the full FastAPI application and open `/healthcare-demo` to explore the interactive capacity dashboard. The workbench home page links to it. The dashboard API builds a deterministic synthetic dataset once per application process and returns:
-- Recent observed appointments and chair-hour utilisation.
-- A 7/14-day appointment and chair-hour outlook.
-- Chronological holdout MAE, RMSE and WAPE metrics.
-- Ranked planning signals for higher-utilisation days.
+- Recent observed appointments, cancellations, staffing and chair-hour utilisation.
+- A 7/14-day model-driven outlook with 80% prediction intervals for attended visits and chair-hours.
+- Planned-capacity comparisons, utilisation percentages, capacity gaps and risk levels.
+- An operational risk panel with flagged dates and suggested planning actions.
+- Chronological holdout MAE, RMSE and WAPE metrics, a seasonal-naive comparison table, interval coverage and the full methodology/leakage-control disclosure.
 
-The forecast shown in this showcase is explicitly a weekday seasonal-naive reference, not a live model serving prediction. All dates and operational values are synthetic. The first dashboard load performs the baseline evaluation and may take a few seconds.
+The forecast is produced by recursive HistGradientBoosting models trained within the demo process. All dates and operational values are synthetic, and metrics are illustrative only. The first dashboard load trains the models and may take a few seconds.

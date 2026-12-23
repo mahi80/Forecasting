@@ -20,12 +20,12 @@ def generate(days: int = 900, seed: int = 42) -> pd.DataFrame:
 
     weekday_factor = np.select(
         [dow == 6, dow == 5, dow == 0],
-        [0.12, 0.58, 1.08],
+        [0.32, 0.60, 1.04],
         default=1.0,
     )
     seasonal = 1.0 + 0.09 * np.sin(2 * np.pi * doy / 365.25)
     oncology_share = np.clip(0.62 + 0.045 * np.sin(2 * np.pi * doy / 180) + rng.normal(0, 0.018, days), 0.48, 0.78)
-    base = (48 + 7 * trend) * weekday_factor * seasonal
+    base = (30 + 6 * trend) * weekday_factor * seasonal
     scheduled = np.maximum(0, np.rint(base + rng.normal(0, 3.2, days))).astype(int)
 
     # A small set of synthetic public-holiday-like low-volume days.
