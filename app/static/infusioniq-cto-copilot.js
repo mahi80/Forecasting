@@ -13,6 +13,15 @@
     $("copilot-status").textContent = message;
     $("copilot-status").classList.toggle("error",error);
   };
+  const applyPrompt = () => {
+    const prompt = $("copilot-prompt").value.toLowerCase();
+    const demandMatch = prompt.match(/(?:demand|volume|appointments?)\\s*(?:rises?|increases?|up|\\+)?\\s*(\\d{1,3})\\s*%/);
+    const absenceMatch = prompt.match(/(\\d+)\\s+(?:nurses?|rn|rn's)\\s+(?:unavailable|absent|off|out)/);
+    if (demandMatch) $("copilot-demand").value = Math.max(.7,Math.min(1.8,1+Number(demandMatch[1])/100)).toFixed(2);
+    if (absenceMatch) $("copilot-absence").value = Math.max(0,Math.min(5,Number(absenceMatch[1])));
+    sync();
+    setStatus("Scenario parsed into demand and nurse-availability controls. Run analysis to evaluate it.");
+  };
   const run = async () => {
     if (busy) return;
     busy = true;
@@ -74,6 +83,6 @@
     }
   };
   ["copilot-demand","copilot-budget","copilot-reps","copilot-absence"].forEach(id=>$(id).addEventListener("input",sync));
-  $("run-copilot").addEventListener("click",run);
+  $("run-copilot").addEventListener("click",run);\n  $("apply-copilot-prompt").addEventListener("click",applyPrompt);
   sync();
 })();
