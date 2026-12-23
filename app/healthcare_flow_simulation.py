@@ -34,13 +34,20 @@ def _simulate_replication(
 
     for day_index, day in enumerate(forecast):
         open_hours = max(1.0, float(day["operating_hours"]) + operating_hours)
-        expected_patients = max(0, int(round(float(day["baseline"]) * demand_multiplier)))
+        scheduled_patients = max(0, int(round(float(day["baseline"]) * demand_multiplier)))
+        cancellations = int(rng.binomial(scheduled_patients, 0.03))
+        no_shows = int(rng.binomial(max(0, scheduled_patients - cancellations), 0.06))
+        expected_patients = max(0, scheduled_patients - cancellations - no_shows)
         arrivals = np.sort(rng.uniform(0, open_hours, expected_patients))
         chair_free = [0.0] * max(1, chairs)
         nurse_free = [0.0] * max(1, nurses)
         pharmacy_free = [0.0] * max(1, pharmacists)
         waits: list[float] = []
         treatment_times: list[float] = []
+        centre_times: list[float] = []
+        assessment_waits: list[float] = []
+        pharmacy_waits: list[float] = []
+        chair_waits: list[float] = []
         completed = 0
         overtime = 0.0
         events: list[dict[str, Any]] = []
@@ -57,11 +64,13 @@ def _simulate_replication(
             assessment_nurse = _next_resource(nurse_free)
             assessment_start = max(float(arrival), nurse_free[assessment_nurse])
             assessment_end = assessment_start + assessment_duration
+            assessment_waits.append(assessment_start - float(arrival))
             nurse_free[assessment_nurse] = assessment_end
 
             pharmacy_resource = _next_resource(pharmacy_free)
             prep_start = max(float(arrival), pharmacy_free[pharmacy_resource])
             prep_end = prep_start + prep_duration
+            pharmacy_waits.append(prep_start - float(arrival))
             pharmacy_free[pharmacy_resource] = prep_end
 
             # A chair and a nurse must both be available before treatment starts.
@@ -69,11 +78,13 @@ def _simulate_replication(
             nurse_index = _next_resource(nurse_free)
             treatment_start = max(assessment_end, prep_end, chair_free[chair_index], nurse_free[nurse_index])
             treatment_end = treatment_start + treatment_duration
+            chair_waits.append(max(0.0, treatment_start - max(assessment_end, prep_end)))
             chair_free[chair_index] = treatment_end
             nurse_free[nurse_index] = treatment_end
             wait = max(0.0, treatment_start - float(arrival))
             waits.append(wait * 60.0)
             treatment_times.append(treatment_duration)
+            centre_times.append(treatment_end - float(arrival))
             completed += 1
             overtime = max(overtime, treatment_end - open_hours, 0.0)
 
@@ -92,13 +103,20 @@ def _simulate_replication(
         waits_array = np.asarray(waits, dtype=float)
         daily.append({
             "date": day["date"],
+            "scheduled": scheduled_patients,
             "arrivals": expected_patients,
+            "cancellations": cancellations,
+            "no_shows": no_shows,
             "completed": completed,
             "mean_wait_minutes": round(float(waits_array.mean()), 1) if len(waits_array) else 0.0,
             "p90_wait_minutes": round(float(np.quantile(waits_array, 0.90)), 1) if len(waits_array) else 0.0,
             "utilisation_percent": round(min(999.0, sum(treatment_times) / (max(1, chairs) * open_hours) * 100), 1),
             "overtime_hours": round(overtime, 2),
             "treatment_hours": round(float(sum(treatment_times)), 2),
+            "mean_time_in_centre_minutes": round(float(np.mean(centre_times) * 60), 1) if centre_times else 0.0,
+            "assessment_queue_minutes": round(float(np.mean(assessment_waits) * 60), 1) if assessment_waits else 0.0,
+            "pharmacy_queue_minutes": round(float(np.mean(pharmacy_waits) * 60), 1) if pharmacy_waits else 0.0,
+            "chair_queue_minutes": round(float(np.mean(chair_waits) * 60), 1) if chair_waits else 0.0,
         })
         if day_index == 0:
             first_day_events = events
@@ -153,13 +171,20 @@ def build_flow_simulation(
         sample = [all_days[replication * len(forecast) + index] for replication in range(reps)]
         daily_summary.append({
             "date": day["date"],
+            "scheduled": int(round(float(np.mean([r["scheduled"] for r in sample])))),
             "arrivals": int(round(float(np.mean([r["arrivals"] for r in sample])))),
+            "cancellations": int(round(float(np.mean([r["cancellations"] for r in sample])))),
+            "no_shows": int(round(float(np.mean([r["no_shows"] for r in sample])))),
             "completed": int(round(float(np.mean([r["completed"] for r in sample])))),
             "mean_wait_minutes": round(float(np.mean([r["mean_wait_minutes"] for r in sample])), 1),
             "p90_wait_minutes": round(float(np.quantile([r["p90_wait_minutes"] for r in sample], .9)), 1),
             "wait_ci_low": round(float(np.quantile([r["mean_wait_minutes"] for r in sample], .025)), 1),
             "wait_ci_high": round(float(np.quantile([r["mean_wait_minutes"] for r in sample], .975)), 1),
             "overtime_hours": round(float(np.mean([r["overtime_hours"] for r in sample])), 2),
+            "mean_time_in_centre_minutes": round(float(np.mean([r["mean_time_in_centre_minutes"] for r in sample])), 1),
+            "assessment_queue_minutes": round(float(np.mean([r["assessment_queue_minutes"] for r in sample])), 1),
+            "pharmacy_queue_minutes": round(float(np.mean([r["pharmacy_queue_minutes"] for r in sample])), 1),
+            "chair_queue_minutes": round(float(np.mean([r["chair_queue_minutes"] for r in sample])), 1),
         })
 
     return {
@@ -176,6 +201,12 @@ def build_flow_simulation(
             "p90_wait_minutes": round(float(np.quantile(p90_waits, .9)), 1),
             "mean_overtime_hours_per_day": round(float(np.mean(overtimes)), 2),
             "mean_daily_throughput": round(float(np.mean(completions)), 1),
+            "mean_daily_cancellations": round(float(np.mean([row["cancellations"] for row in all_days])), 1),
+            "mean_daily_no_shows": round(float(np.mean([row["no_shows"] for row in all_days])), 1),
+            "mean_time_in_centre_minutes": round(float(np.mean([row["mean_time_in_centre_minutes"] for row in all_days])), 1),
+            "assessment_queue_minutes": round(float(np.mean([row["assessment_queue_minutes"] for row in all_days])), 1),
+            "pharmacy_queue_minutes": round(float(np.mean([row["pharmacy_queue_minutes"] for row in all_days])), 1),
+            "chair_queue_minutes": round(float(np.mean([row["chair_queue_minutes"] for row in all_days])), 1),
             "mean_chair_utilisation_percent": round(float(np.mean(utilisation)), 1),
             "days_with_overtime": int(sum(1 for row in daily_summary if row["overtime_hours"] > 0)),
             "mean_wait_ci_low": round(float(np.quantile(waits, .025)), 1),
