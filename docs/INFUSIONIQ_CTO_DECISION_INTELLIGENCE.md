@@ -35,7 +35,7 @@ If OR-Tools is present, CP-SAT selects the minimum-score feasible candidate from
 
 ## Financial model
 
-The UI exposes editable chair-hour, nurse-hour, pharmacy-station-hour, overtime-hour and contribution-per-completed-visit assumptions. The API estimates incremental daily operating cost, incremental contribution, net daily impact and simple payback where positive.
+The UI exposes editable chair-hour, nurse-hour, pharmacy-station-hour, overtime-hour, contribution-per-completed-visit and one-time implementation-cost assumptions. The API estimates incremental daily operating cost, incremental contribution, net daily impact and payback against the one-time setup cost where the modelled daily net impact is positive.
 
 All default values are illustrative USD values. Replace them with facility finance-approved loaded labour costs, consumables, drug economics, payer/reimbursement assumptions and contribution margins. Increased throughput is not automatically revenue: payer authorisation, drug availability, clinical eligibility and demand must be considered before a real business case is made.
 
