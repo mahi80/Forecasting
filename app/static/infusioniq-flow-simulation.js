@@ -47,7 +47,7 @@
       $("queue-chair").textContent = fmt(s.chair_queue_minutes) + " min";
     }
     $("flow-daily-body").innerHTML = data.daily.map(row =>
-      "<tr><td>" + row.date + "</td><td>" + row.arrivals + "</td><td>" + row.completed +
+      "<tr><td>" + row.date + "</td><td>" + row.scheduled + "</td><td>" + row.arrivals + "</td><td>" + row.cancellations + "</td><td>" + row.no_shows + "</td><td>" + row.completed +
       "</td><td>" + fmt(row.mean_wait_minutes) + " min</td><td>" + fmt(row.p90_wait_minutes) +
       " min</td><td>" + fmt(row.overtime_hours) + " h</td></tr>"
     ).join("");
