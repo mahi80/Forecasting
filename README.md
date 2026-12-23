@@ -62,6 +62,11 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
 
 
+
+## InfusionIQ capacity simulator
+
+The healthcare showcase includes a separate **Capacity simulator** tab at `/healthcare-simulator`. It demonstrates synthetic P50/P80/P95 demand scenarios, chair-hour capacity calculations, and what-if controls for chairs, operating hours, demand and occupancy duration. All outputs are illustrative synthetic estimates; see [the simulator methodology and limitations](docs/INFUSIONIQ_CAPACITY_SIMULATOR.md).
+
 ## Healthcare capacity intelligence demo
 
 The `production-platform-hardening` branch includes a healthcare operations showcase using reproducible synthetic infusion-centre data, plus an interactive capacity command centre. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
