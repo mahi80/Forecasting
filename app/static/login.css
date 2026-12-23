@@ -1,0 +1,78 @@
+:root{
+  --bg:#090f1c;--panel:#111d2d;--border:rgba(146,170,206,.16);
+  --text:#eaf1ff;--muted:#8ea1bc;--teal:#48e0c0;--blue:#76a9ff;--violet:#b7a0ff;
+  --font:'DM Sans',system-ui,sans-serif;--display:'Manrope',sans-serif;--mono:'DM Mono',monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body.lg-body{
+  margin:0;font-family:var(--font);color:var(--text);
+  background:
+    radial-gradient(900px 500px at 80% 0%,rgba(72,224,192,.13),transparent 60%),
+    radial-gradient(800px 480px at 10% 20%,rgba(118,169,255,.12),transparent 62%),
+    radial-gradient(700px 440px at 60% 90%,rgba(183,160,255,.09),transparent 65%),
+    var(--bg);
+  -webkit-font-smoothing:antialiased;
+}
+a{text-decoration:none;color:inherit}
+.lg-shell{min-height:100%;display:grid;place-items:center;padding:32px 18px;position:relative;overflow:hidden}
+.lg-card{
+  position:relative;z-index:2;width:min(430px,100%);
+  padding:32px 30px 26px;border-radius:22px;
+  border:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(17,29,45,.92),rgba(10,17,30,.92));
+  box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 0 1px rgba(72,224,192,.05) inset;
+  backdrop-filter:blur(12px);
+}
+.lg-brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
+.lg-brand-mark{
+  width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#07131a;
+  background:linear-gradient(135deg,var(--teal),var(--blue));
+  box-shadow:0 8px 24px rgba(72,224,192,.25);
+}
+.lg-brand-mark svg{width:27px;height:27px}
+.lg-brand b{display:block;font-family:var(--display);font-size:19px;letter-spacing:-.02em}
+.lg-brand b span{color:var(--teal)}
+.lg-brand small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.2em;color:var(--muted)}
+.lg-card h1{margin:0 0 8px;font-family:var(--display);font-size:28px;letter-spacing:-.025em}
+.lg-sub{margin:0 0 20px;font-size:14px;line-height:1.55;color:var(--muted)}
+.lg-error{
+  margin:0 0 16px;padding:11px 13px;border-radius:10px;font-size:13px;font-weight:600;
+  color:#ffb4b4;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.35);
+}
+.lg-form{display:flex;flex-direction:column;gap:6px}
+.lg-form label{margin-top:8px;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted)}
+.lg-form input{
+  padding:12px 14px;border-radius:11px;font:inherit;font-size:14.5px;
+  color:var(--text);background:rgba(9,15,28,.8);
+  border:1px solid var(--border);outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.lg-form input:focus{border-color:rgba(72,224,192,.55);box-shadow:0 0 0 3px rgba(72,224,192,.12)}
+.lg-btn{
+  margin-top:16px;padding:13px 16px;border:0;border-radius:12px;cursor:pointer;
+  font:inherit;font-weight:700;font-size:15px;color:#061019;
+  background:linear-gradient(120deg,var(--teal),#79d6ff 60%,var(--blue));
+  box-shadow:0 10px 26px rgba(72,224,192,.24);
+  transition:transform .15s,box-shadow .15s;
+}
+.lg-btn:hover{transform:translateY(-1px);box-shadow:0 14px 30px rgba(72,224,192,.32)}
+.lg-demo-hint{
+  margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  padding:11px 13px;border-radius:12px;border:1px dashed rgba(72,224,192,.35);
+  background:rgba(72,224,192,.06);font-size:12.5px;color:var(--muted);
+}
+.lg-demo-hint code{font-family:var(--mono);color:var(--teal);font-size:12px}
+.lg-chip{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;
+  padding:3px 7px;border-radius:6px;color:#061019;background:var(--teal);font-weight:700;
+}
+.lg-fill{
+  margin-left:auto;padding:4px 10px;border-radius:8px;cursor:pointer;
+  font:inherit;font-size:11.5px;font-weight:600;color:var(--text);
+  background:rgba(17,29,45,.8);border:1px solid var(--border);
+}
+.lg-fill:hover{border-color:rgba(72,224,192,.5)}
+.lg-note{margin:16px 0 0;font-size:11.5px;color:#6c7f99;text-align:center}
+.lg-glow{position:absolute;border-radius:50%;filter:blur(90px);opacity:.5;z-index:1;pointer-events:none}
+.lg-glow-a{width:420px;height:420px;left:-140px;top:-120px;background:rgba(118,169,255,.25)}
+.lg-glow-b{width:380px;height:380px;right:-120px;bottom:-140px;background:rgba(72,224,192,.22)}

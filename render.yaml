@@ -7,7 +7,7 @@ services:
     name: forecasting-healthcare-showcase
     runtime: python
     plan: free
-    branch: main
+    branch: fix-metrics-landing
     buildCommand: pip install --upgrade pip && pip install -r requirements-render.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
@@ -17,7 +17,15 @@ services:
       - key: ENVIRONMENT
         value: development
       - key: AUTH_DISABLED
+        value: "false"
+      - key: SIMPLE_AUTH
         value: "true"
+      - key: SIMPLE_AUTH_USERNAME
+        value: test
+      - key: SIMPLE_AUTH_PASSWORD
+        value: test
+      - key: SESSION_SECRET
+        generateValue: true
       - key: INLINE_JOBS
         value: "true"
       - key: CHECKPOINT_SQLITE_PATH

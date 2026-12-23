@@ -1,5 +1,6 @@
 from pathlib import Path
 import os, uuid
+from urllib.parse import quote
 from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,7 +10,8 @@ from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
 from .experiment_store import list_experiments, get_experiment
 from .visualization import forecast_chart, explainability_chart, forecast_csv
 from .future_covariates import validate_future_covariates
-from .security import require_roles
+from .security import (SESSION_COOKIE,create_session_token,require_roles,session_user,
+                       simple_auth_enabled,verify_simple_credentials)
 from .monitoring import metrics_response
 from .enterprise_graph import cancel_workflow
 from functools import lru_cache
@@ -43,6 +45,49 @@ MODEL_OPTIONS=[
 
 DEFAULT_LANDING_VIDEO="https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4"
 
+PUBLIC_PATHS={"/login","/logout","/health","/favicon.ico"}
+
+def _safe_next(target):
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return "/"
+    if target.startswith(("/login","/logout")):
+        return "/"
+    return target
+
+@app.middleware("http")
+async def simple_auth_gate(request:Request,call_next):
+    if not simple_auth_enabled():
+        return await call_next(request)
+    path=request.url.path
+    if path in PUBLIC_PATHS or path.startswith(("/static/","/media/")):
+        return await call_next(request)
+    if session_user(request) is None:
+        target=path+("?"+request.url.query if request.url.query else "")
+        return RedirectResponse(f"/login?next={quote(target,safe='/')}",status_code=303)
+    return await call_next(request)
+
+@app.get("/login",response_class=HTMLResponse)
+def login_page(request:Request,next:str="/"):
+    if session_user(request) is not None:
+        return RedirectResponse(_safe_next(next),status_code=303)
+    return templates.TemplateResponse(request,"login.html",{"next":_safe_next(next),"error":None,"username":""})
+
+@app.post("/login",response_class=HTMLResponse)
+def login_submit(request:Request,username:str=Form(""),password:str=Form(""),next:str=Form("/")):
+    if verify_simple_credentials(username,password):
+        response=RedirectResponse(_safe_next(next),status_code=303)
+        response.set_cookie(SESSION_COOKIE,create_session_token(username),max_age=7*86400,
+                            httponly=True,samesite="lax",secure=request.url.scheme=="https")
+        return response
+    return templates.TemplateResponse(request,"login.html",
+        {"next":_safe_next(next),"error":"Invalid username or password.","username":username},status_code=401)
+
+@app.get("/logout")
+def logout():
+    response=RedirectResponse("/login",status_code=303)
+    response.delete_cookie(SESSION_COOKIE)
+    return response
+
 def _landing_video_url():
     configured=os.getenv("LANDING_VIDEO")
     if configured: return configured
@@ -56,7 +101,7 @@ def _landing_video_url():
 
 @app.get("/",response_class=HTMLResponse)
 def landing(request:Request):
-    return templates.TemplateResponse(request,"landing.html",{"video_url":_landing_video_url()})
+    return templates.TemplateResponse(request,"landing.html",{"video_url":_landing_video_url(),"simple_auth":simple_auth_enabled()})
 
 @app.get("/workbench",response_class=HTMLResponse)
 def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
