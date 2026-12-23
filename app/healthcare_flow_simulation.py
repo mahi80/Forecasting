@@ -150,7 +150,7 @@ def build_flow_simulation(
 
     daily_summary = []
     for index, day in enumerate(forecast):
-        sample = all_days[index::reps]
+        sample = [all_days[replication * len(forecast) + index] for replication in range(reps)]
         daily_summary.append({
             "date": day["date"],
             "arrivals": int(round(float(np.mean([r["arrivals"] for r in sample])))),
