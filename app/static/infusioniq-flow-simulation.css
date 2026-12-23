@@ -1,0 +1,21 @@
+
+.flow-twin-panel{margin-top:14px;border-color:rgba(72,224,192,.17);background:linear-gradient(145deg,rgba(18,35,51,.98),rgba(14,27,43,.98))}
+.flow-twin-panel>.panel-heading{align-items:center}
+.flow-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin-top:18px}
+.flow-control{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--sim-line);border-radius:8px;background:rgba(8,18,30,.42);color:#a9bacd;font-size:9px}
+.flow-control span{font-size:9px;color:#a9bacd}
+.flow-control output{font:600 13px 'DM Mono',monospace;color:var(--sim-teal)}
+.flow-control input{margin:4px 0 0}
+.flow-actions{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:13px 0}
+.flow-actions p{font-size:9px;color:#8195ab;line-height:1.5;margin:0}
+.flow-status{padding:9px 11px;border-radius:7px;border:1px solid rgba(118,169,255,.16);background:rgba(118,169,255,.045);color:#9eb4cc;font:9px 'DM Mono',monospace;margin-bottom:12px}
+.flow-status.error{color:var(--sim-amber);border-color:rgba(255,195,109,.2);background:rgba(255,195,109,.05)}
+.flow-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.flow-chart-wrap{height:225px;margin-top:15px;position:relative}
+.flow-table-wrap{overflow-x:auto}
+.flow-daily-table{min-width:610px;margin-top:12px}
+.flow-timeline{margin-top:14px;border-top:1px solid var(--sim-line);padding-top:12px}
+.flow-timeline summary{cursor:pointer;color:#9bb0c6;font-size:10px}
+.flow-disclaimer{font-size:8px;line-height:1.6;color:#778ba2;margin:14px 0 0;padding:10px 11px;border:1px solid rgba(255,195,109,.12);background:rgba(255,195,109,.035);border-radius:7px}
+@media(max-width:900px){.flow-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.flow-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.flow-twin-panel>.panel-heading{align-items:flex-start;flex-direction:column}.flow-controls{grid-template-columns:1fr 1fr}.flow-actions{align-items:flex-start;flex-direction:column}.flow-actions button{width:100%}.flow-kpis{gap:7px}.flow-chart-wrap{height:200px}}

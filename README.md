@@ -62,9 +62,14 @@ See [enterprise upgrade guide](docs/ENTERPRISE_UPGRADE.md). PostgreSQL CI can ru
 The `production-platform-hardening` branch adds a Redis/Celery durable queue, OIDC JWT authentication and role checks, cooperative cancellation, bounded retries, PostgreSQL-backed job status, S3-compatible artifact manifests with SHA-256, model provenance, Prometheus metrics, leakage tests and expanding-window walk-forward validation. Forecast adapters include SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0 and MOMENT; Mamba/Transformer checkpoints use a documented custom adapter contract. See [production hardening guide](docs/PRODUCTION_HARDENING.md) and run with `docker compose up --build` after copying `.env.example` to `.env`.
 
 
+
+## InfusionIQ capacity simulator
+
+The healthcare showcase includes a separate **Capacity simulator** tab at `/healthcare-simulator`. It demonstrates synthetic P50/P80/P95 demand scenarios, chair-hour capacity calculations, and what-if controls for chairs, operating hours, demand and occupancy duration. All outputs are illustrative synthetic estimates; see [the simulator methodology and limitations](docs/INFUSIONIQ_CAPACITY_SIMULATOR.md).
+
 ## Healthcare capacity intelligence demo
 
-The `wrapt-healthcare-demo` branch adds a healthcare operations showcase using reproducible synthetic infusion-centre data. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
+The `production-platform-hardening` branch includes a healthcare operations showcase using reproducible synthetic infusion-centre data, plus an interactive capacity command centre. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
 
 Quick start:
 
@@ -73,15 +78,14 @@ python demos/healthcare/generate_synthetic_data.py --output data/healthcare_demo
 python demos/healthcare/run_demo.py --input data/healthcare_demo.csv --output-dir artifacts/healthcare_demo
 ```
 
-See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
+Run the FastAPI application and open `/healthcare-demo` for the interactive command centre. See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
 
 **Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
 
 
-## Product walkthrough video
+## InfusionIQ product walkthrough
 
-A short UX walkthrough is generated and committed as a playable MP4 by GitHub Actions after this change is merged to `main`.
+A 66-second widescreen walkthrough of the healthcare capacity command centre, with open-source Piper narration and a restrained ambient soundtrack. The walkthrough uses synthetic demonstration data; it does not represent live clinical data or validated clinical predictions.
 
-<video src="https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4" controls width="100%"></video>
+[Watch the InfusionIQ product walkthrough](https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4).
 
-[Open or play the forecasting workbench MP4](https://github.com/mahi80/Forecasting/raw/refs/heads/main/docs/assets/forecasting-workbench-demo.mp4).

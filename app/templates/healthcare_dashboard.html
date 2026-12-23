@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090f1c">
+  <title>Infusion Intelligence · Capacity Command Centre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="hc-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/healthcare-demo" aria-label="Infusion Intelligence home">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5v30M5 20h30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"/></svg></span>
+        <span><b>infusion<span>IQ</span></b><small>CAPACITY INTELLIGENCE</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <a class="nav-item active" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre <span class="nav-dot"></span></a>
+      <a class="nav-item simulator-link" href="/healthcare-simulator"><span class="nav-icon">⌘</span> Capacity simulator</a>
+      <a class="nav-item" href="#forecast"><span class="nav-icon">⌁</span> Demand forecast</a>
+      <a class="nav-item" href="#capacity"><span class="nav-icon">▥</span> Capacity planning</a>
+      <a class="nav-item" href="#signals"><span class="nav-icon">⌁</span> Operational signals</a>
+      <div class="sidebar-bottom">
+        <div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div>
+        <a class="nav-item muted" href="/">← Forecasting workbench</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="crumbs"><span>OPERATIONS</span><i>/</i><b>Command centre</b></div>
+        <div class="top-actions"><span class="live-pill"><i></i> DEMO ENVIRONMENT</span><span class="avatar">IQ</span></div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> INFUSION NETWORK OVERVIEW</div>
+          <h1>Capacity, <em>in focus.</em></h1>
+          <p>See demand building. Plan capacity before the pressure hits.</p>
+        </div>
+        <div class="heading-meta"><span class="calendar-icon">▦</span><div><small>DATA THROUGH</small><b id="as-of">Loading…</b></div><span class="synthetic-tag">SYNTHETIC DATA</span></div>
+      </section>
+
+      <section class="insight-banner">
+        <div class="insight-orb"><span>✳</span></div>
+        <div class="insight-copy"><span class="insight-kicker">CAPACITY INTELLIGENCE BRIEF</span><h2 id="insight-title">Your next two weeks, at a glance.</h2><p id="insight-copy">Preparing the operational outlook from the demonstration dataset…</p></div>
+        <div class="insight-side"><small>OUTLOOK WINDOW</small><b>14 <span>days</span></b><span class="insight-arrow">↗</span></div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Key performance indicators">
+        <article class="kpi-card"><div class="kpi-top"><span>FORECAST VISITS</span><span class="kpi-icon teal">↗</span></div><div class="kpi-value" id="kpi-visits">—</div><div class="kpi-foot"><span class="trend-up">NEXT 14 DAYS</span><span>Expected attendance</span></div><div class="sparkline" id="spark-visits"></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>CHAIR UTILIZATION</span><span class="kpi-icon violet">◉</span></div><div class="kpi-value" id="kpi-util">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral" id="util-status">CAPACITY VIEW</span><span>Against recent capacity</span></div><div class="mini-meter"><span id="util-meter"></span></div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>PEAK PRESSURE DAY</span><span class="kpi-icon amber">⌁</span></div><div class="kpi-value compact" id="kpi-peak">—</div><div class="kpi-foot"><span class="trend-warn" id="peak-util">—</span><span>Forecast chair utilization</span></div><div class="kpi-subtle" id="peak-date">Finding the busiest day…</div></article>
+        <article class="kpi-card"><div class="kpi-top"><span>ATTENDANCE WAPE</span><span class="kpi-icon blue">◎</span></div><div class="kpi-value" id="kpi-wape">—<small>%</small></div><div class="kpi-foot"><span class="trend-neutral">HOLDOUT EVALUATION</span><span>Lower is better</span></div><div class="kpi-subtle">Chronological last-20% benchmark</div></article>
+      </section>
+
+      <section class="panel chart-panel" id="forecast">
+        <div class="panel-heading"><div><span class="section-kicker">01 / DEMAND SIGNAL</span><h3>Demand forecast</h3><p>Observed activity and the upcoming appointment outlook.</p></div><div class="chart-controls"><span class="legend-dot actual"></span><small>Observed</small><span class="legend-dot projected"></span><small>Forecast</small><div class="segmented"><button class="range-btn active" data-days="7">7D</button><button class="range-btn" data-days="14">14D</button></div></div></div>
+        <div class="chart-wrap"><canvas id="demand-chart" aria-label="Observed and forecast appointments chart"></canvas></div>
+        <div class="chart-foot"><span><i class="foot-dot"></i> Forecast uses weekday seasonal reference</span><span>Illustrative · not a live clinical system</span></div>
+      </section>
+
+      <section class="lower-grid">
+        <article class="panel capacity-panel" id="capacity">
+          <div class="panel-heading"><div><span class="section-kicker">02 / RESOURCE PRESSURE</span><h3>Chair capacity outlook</h3><p>Forecast chair-hours against recent staffed capacity.</p></div><span class="panel-chip">HOURS / DAY</span></div>
+          <div class="chart-wrap capacity-chart"><canvas id="capacity-chart" aria-label="Chair hours versus capacity chart"></canvas></div>
+          <div class="capacity-legend"><span><i class="legend-square used"></i> Forecast chair-hours</span><span><i class="legend-square available"></i> Capacity reference</span></div>
+        </article>
+        <article class="panel model-panel">
+          <div class="panel-heading"><div><span class="section-kicker">03 / MODEL QUALITY</span><h3>Evaluation snapshot</h3><p>Out-of-time holdout performance.</p></div><span class="model-badge">BASELINE</span></div>
+          <div class="model-score"><div><small>ATTENDED VISITS · WAPE</small><b id="model-wape">—</b></div><div class="score-ring" id="score-ring"><span id="score-label">—</span></div></div>
+          <div class="metric-list"><div><span>Mean absolute error</span><b id="model-mae">—</b></div><div><span>Root mean squared error</span><b id="model-rmse">—</b></div><div><span>Evaluation protocol</span><b>Chronological holdout</b></div></div>
+          <div class="model-note"><span>ⓘ</span><p>Metrics are computed on generated synthetic data. They are not evidence of real-world healthcare performance.</p></div>
+        </article>
+      </section>
+
+      <section class="panel signals-panel" id="signals">
+        <div class="panel-heading"><div><span class="section-kicker">04 / DECISION SUPPORT</span><h3>Operational signals</h3><p>Dates that may deserve a closer look in the planning huddle.</p></div><span class="panel-chip">NEXT 14 DAYS</span></div>
+        <div id="signals-list" class="signals-list"><div class="loading-row">Reading the forecast horizon…</div></div>
+        <div class="signals-disclaimer">Signals are planning prompts from synthetic aggregate data, not automated staffing or patient-care recommendations.</div>
+      </section>
+
+      <footer class="dashboard-footer"><div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div><div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div><a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="/static/healthcare.js"></script>
+</body>
+</html>

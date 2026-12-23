@@ -70,3 +70,14 @@ This demo is intentionally a small, independently runnable showcase. The wider w
 - Point forecasts only in this baseline; no calibrated prediction intervals.
 - No patient-level features, identifiers or clinical recommendations.
 - Not validated for clinical use, production deployment or regulatory compliance.
+
+
+## Interactive command-centre experience
+
+Run the full FastAPI application and open `/healthcare-demo` to explore the interactive capacity dashboard. The workbench home page links to it. The dashboard API builds a deterministic synthetic dataset once per application process and returns:
+- Recent observed appointments and chair-hour utilisation.
+- A 7/14-day appointment and chair-hour outlook.
+- Chronological holdout MAE, RMSE and WAPE metrics.
+- Ranked planning signals for higher-utilisation days.
+
+The forecast shown in this showcase is explicitly a weekday seasonal-naive reference, not a live model serving prediction. All dates and operational values are synthetic. The first dashboard load performs the baseline evaluation and may take a few seconds.
