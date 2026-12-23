@@ -51,7 +51,8 @@
     $("model-mae").textContent=attendance.MAE.toFixed(2)+" visits";
     $("model-rmse").textContent=attendance.RMSE.toFixed(2)+" visits";
     $("score-label").textContent=attendance.WAPE_percent.toFixed(1)+"%";
-    $("score-ring").style.background='conic-gradient('+palette.teal+' '+Math.max(0,Math.min(100,100-attendance.WAPE_percent))*3.6+'deg,#2b4055 0deg)';
+    const scoreDegrees=Math.max(0,Math.min(100,100-attendance.WAPE_percent))*3.6;
+    $("score-ring").style.background='conic-gradient('+palette.teal+' 0deg '+scoreDegrees+'deg,#2b4055 '+scoreDegrees+'deg 360deg)';
     const pressure=peak.utilization_percent>=100?"capacity may exceed the recent reference on "+shortDate(peak.date):"the highest forecast load is "+Math.round(peak.utilization_percent)+"% of the recent capacity reference";
     $("insight-title").textContent=peak.utilization_percent>=95?"A capacity watch is emerging.":"Your near-term capacity outlook is stable.";
     $("insight-copy").textContent="Across the next 14 days, "+fmt(totalVisits)+" visits are forecast; "+pressure+". Review the flagged dates before finalising the operating plan.";
