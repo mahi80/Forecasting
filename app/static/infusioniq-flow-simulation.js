@@ -96,6 +96,6 @@
   $("run-flow-simulation").addEventListener("click", run);
   fetch("/api/healthcare-simulator", {headers:{Accept:"application/json"}})
     .then(response => { if (!response.ok) throw new Error("Could not read capacity baseline"); return response.json(); })
-    .then(data => { base = data; syncLabels(); run(); })
+    .then(data => { base = data; window.__infusionFlowBaseDuration = data.default_duration_hours; syncLabels(); run(); })
     .catch(error => setStatus(error.message, true));
 })();
