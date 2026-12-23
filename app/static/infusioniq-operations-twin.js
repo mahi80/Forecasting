@@ -44,22 +44,37 @@
     if (!data?.sample_timeline?.length) return;
     if (replayTimer) clearInterval(replayTimer);
     const lanes = [...$("journey-lanes").querySelectorAll(".journey-lane")];
-    const rows = data.sample_timeline.slice(0,12);
-    const stageNames = ["Arrived","Assessment","Pharmacy","Infusion","Discharged"];
-    let tick = 0;
+    const rows = data.sample_timeline.slice(0, lanes.length);
+    const first = Math.min(...rows.map(row=>row.arrival_hour));
+    const last = Math.max(...rows.map(row=>row.discharge_hour));
+    const span = Math.max(.1,last-first);
+    let elapsed = 0;
     $("replay-journeys").textContent = "↻ Replay running";
     replayTimer = setInterval(() => {
+      const simHour = first + elapsed;
       lanes.forEach((lane,index) => {
-        const progress = Math.min(100, Math.max(0, tick * 8 - index * 5));
-        lane.querySelector(".journey-token").style.setProperty("--journey-progress",progress + "%");
-        lane.querySelector(".journey-stage").textContent = stageNames[Math.min(4,Math.floor(progress/25))];
+        const row = rows[index];
+        if (!row) return;
+        let progress = 0, stage = "Scheduled";
+        if (simHour >= row.arrival_hour) { stage = "Arrived"; progress = 8; }
+        if (simHour >= row.assessment_complete_hour) { stage = "Assessment complete"; progress = 35; }
+        if (simHour >= row.pharmacy_ready_hour) { stage = "Drug ready"; progress = 58; }
+        if (simHour >= row.treatment_start_hour) { stage = "Infusion"; progress = 72; }
+        if (simHour >= row.discharge_hour) { stage = "Discharged"; progress = 100; }
+        else if (simHour >= row.arrival_hour) {
+          const journeyStart = Math.max(row.assessment_complete_hour,row.pharmacy_ready_hour);
+          const fraction = Math.max(0,Math.min(1,(simHour-journeyStart)/Math.max(.01,row.discharge_hour-journeyStart)));
+          progress = Math.max(progress,72+fraction*27);
+        }
+        lane.querySelector(".journey-token").style.setProperty("--journey-progress",progress+"%");
+        lane.querySelector(".journey-stage").textContent = stage;
       });
-      tick++;
-      if (tick > 18) {
+      elapsed += span / 65;
+      if (elapsed > span + .1) {
         clearInterval(replayTimer); replayTimer = null;
         $("replay-journeys").textContent = "▶ Replay journey";
       }
-    },260);
+    },120);
   };
   const updatePolicyLabels = () => {
     $("policy-chairs-out").textContent = "+" + $("policy-chairs").value;
