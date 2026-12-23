@@ -39,6 +39,13 @@
     $("flow-p90-wait").textContent = fmt(s.p90_wait_minutes) + " min";
     $("flow-throughput").textContent = fmt(s.mean_daily_throughput, 0);
     $("flow-overtime").textContent = fmt(s.mean_overtime_hours_per_day) + " h";
+    $("flow-cancellations").textContent = fmt(s.mean_daily_cancellations + s.mean_daily_no_shows, 1);
+    $("flow-centre-time").textContent = fmt(s.mean_time_in_centre_minutes) + " min";
+    if ($("queue-assessment")) {
+      $("queue-assessment").textContent = fmt(s.assessment_queue_minutes) + " min";
+      $("queue-pharmacy").textContent = fmt(s.pharmacy_queue_minutes) + " min";
+      $("queue-chair").textContent = fmt(s.chair_queue_minutes) + " min";
+    }
     $("flow-daily-body").innerHTML = data.daily.map(row =>
       "<tr><td>" + row.date + "</td><td>" + row.arrivals + "</td><td>" + row.completed +
       "</td><td>" + fmt(row.mean_wait_minutes) + " min</td><td>" + fmt(row.p90_wait_minutes) +
