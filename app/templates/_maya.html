@@ -1,0 +1,77 @@
+<link href="/static/maya.css" rel="stylesheet">
+<div id="maya-root" class="maya-root">
+  <button id="maya-launcher" class="maya-launcher" type="button" aria-label="Chat with Maya, demo assistant" aria-expanded="false">
+    <span class="maya-avatar maya-avatar-sm" aria-hidden="true">
+      <svg viewBox="0 0 64 64">
+        <defs>
+          <linearGradient id="mayaGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#48e0c0"/><stop offset=".55" stop-color="#79d6ff"/><stop offset="1" stop-color="#b7a0ff"/>
+          </linearGradient>
+        </defs>
+        <g class="maya-face">
+          <circle cx="32" cy="32" r="27" fill="url(#mayaGrad)"/>
+          <circle class="maya-eye" cx="23" cy="27" r="3.2" fill="#07131a"/>
+          <circle class="maya-eye" cx="41" cy="27" r="3.2" fill="#07131a"/>
+          <circle cx="17.5" cy="34" r="2.4" fill="rgba(255,255,255,.35)"/>
+          <circle cx="46.5" cy="34" r="2.4" fill="rgba(255,255,255,.35)"/>
+          <path class="maya-smile" d="M20 37c3 8 21 8 24 0" fill="none" stroke="#07131a" stroke-width="3.2" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </span>
+    <span class="maya-launcher-text"><b>Maya</b><small>Ask me anything</small></span>
+    <span class="maya-ping" aria-hidden="true"></span>
+  </button>
+
+  <section id="maya-panel" class="maya-panel" hidden aria-label="Maya chat">
+    <header class="maya-head">
+      <div class="maya-avatar maya-avatar-lg" aria-hidden="true">
+        <svg viewBox="0 0 64 64">
+          <circle cx="32" cy="32" r="27" fill="url(#mayaGrad)"/>
+          <g class="maya-face">
+            <circle class="maya-eye" cx="23" cy="27" r="3.2" fill="#07131a"/>
+            <circle class="maya-eye" cx="41" cy="27" r="3.2" fill="#07131a"/>
+            <circle cx="17.5" cy="34" r="2.4" fill="rgba(255,255,255,.35)"/>
+            <circle cx="46.5" cy="34" r="2.4" fill="rgba(255,255,255,.35)"/>
+            <path class="maya-smile" d="M20 37c3 8 21 8 24 0" fill="none" stroke="#07131a" stroke-width="3.2" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </div>
+      <div class="maya-head-info">
+        <b>Maya</b>
+        <span><i class="maya-dot"></i> Demo assistant · mock actions</span>
+      </div>
+      <button id="maya-close" class="maya-close" type="button" aria-label="Close Maya chat">×</button>
+    </header>
+
+    <div class="maya-channels" aria-label="Mock reminder channels">
+      <span class="maya-channels-label">CHANNELS</span>
+      <span class="maya-channel" data-channel="chat" title="Mock chat reminder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z"/></svg>Chat
+      </span>
+      <span class="maya-channel" data-channel="email" title="Mock email reminder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Email
+      </span>
+      <span class="maya-channel" data-channel="teams" title="Mock Microsoft Teams reminder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 6.5a2.5 2.5 0 0 1 0 5"/><path d="M18 20a5 5 0 0 0-3-4.5"/></svg>Teams
+      </span>
+    </div>
+
+    <div id="maya-messages" class="maya-messages" role="log" aria-live="polite"></div>
+
+    <div id="maya-chips" class="maya-chips">
+      <button type="button" data-q="Assess what's going on">Assess what's going on</button>
+      <button type="button" data-q="Send a reminder to the team">Send a reminder</button>
+      <button type="button" data-q="Forecast status">Forecast status</button>
+      <button type="button" data-q="Healthcare capacity">Healthcare capacity</button>
+    </div>
+
+    <form id="maya-form" class="maya-form" autocomplete="off">
+      <input id="maya-input" placeholder="Ask Maya anything…" aria-label="Message Maya">
+      <button type="submit" aria-label="Send message">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-2.5-6.5L4 12z"/></svg>
+      </button>
+    </form>
+    <p class="maya-footnote">Maya is a mock demo assistant. Reminders and channel icons are simulated — nothing is really sent.</p>
+  </section>
+</div>
+<script src="/static/maya.js" defer></script>

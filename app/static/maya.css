@@ -1,0 +1,115 @@
+.maya-root{position:fixed;right:22px;bottom:22px;z-index:60;font-family:'DM Sans',system-ui,sans-serif}
+.maya-launcher{
+  display:flex;align-items:center;gap:11px;padding:9px 16px 9px 9px;border-radius:999px;cursor:pointer;
+  color:#eaf1ff;background:rgba(13,23,38,.94);border:1px solid rgba(72,224,192,.35);
+  box-shadow:0 16px 40px rgba(0,0,0,.45),0 0 0 1px rgba(72,224,192,.08) inset;
+  backdrop-filter:blur(10px);transition:transform .18s,border-color .18s;
+}
+.maya-launcher:hover{transform:translateY(-2px);border-color:rgba(72,224,192,.65)}
+.maya-launcher[aria-expanded="true"]{opacity:0;pointer-events:none;transform:scale(.9)}
+.maya-launcher-text{text-align:left;line-height:1.15}
+.maya-launcher-text b{display:block;font-family:'Manrope',sans-serif;font-size:14px;letter-spacing:-.01em}
+.maya-launcher-text small{display:block;font-size:10.5px;color:#8ea1bc}
+.maya-ping{position:absolute;right:8px;top:6px;width:9px;height:9px;border-radius:50%;background:#48e0c0;box-shadow:0 0 0 0 rgba(72,224,192,.6);animation:maya-ping 2s infinite}
+.maya-avatar{display:grid;place-items:center;flex:0 0 auto;filter:drop-shadow(0 5px 12px rgba(72,224,192,.28))}
+.maya-avatar svg{width:100%;height:100%;display:block;overflow:visible}
+.maya-avatar-sm{width:38px;height:38px}
+.maya-avatar-lg{width:42px;height:42px}
+.maya-face{animation:maya-bob 3.2s ease-in-out infinite;transform-origin:50% 55%}
+.maya-eye{transform-origin:center;animation:maya-blink 4.6s infinite}
+.maya-smile{animation:maya-smile 3.2s ease-in-out infinite;transform-origin:50% 55%}
+.maya-root.is-thinking .maya-face{animation:maya-think .55s ease-in-out infinite}
+.maya-panel{
+  position:absolute;right:0;bottom:0;width:min(370px,calc(100vw - 28px));height:min(560px,calc(100vh - 60px));
+  display:flex;flex-direction:column;overflow:hidden;border-radius:20px;
+  border:1px solid rgba(146,170,206,.24);
+  background:linear-gradient(180deg,rgba(17,29,45,.98),rgba(9,15,28,.98));
+  box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px rgba(72,224,192,.06) inset;
+}
+.maya-panel[hidden]{display:none}
+.maya-head{
+  display:flex;align-items:center;gap:12px;padding:14px 14px 12px;
+  border-bottom:1px solid rgba(146,170,206,.14);
+  background:radial-gradient(300px 80px at 10% 0%,rgba(72,224,192,.15),transparent 70%);
+}
+.maya-head-info{flex:1;min-width:0;line-height:1.25}
+.maya-head-info b{display:block;font-family:'Manrope',sans-serif;font-size:15.5px;color:#eaf1ff}
+.maya-head-info span{display:flex;align-items:center;gap:6px;font-size:11px;color:#8ea1bc}
+.maya-dot{width:7px;height:7px;border-radius:50%;background:#48e0c0;display:inline-block;box-shadow:0 0 8px rgba(72,224,192,.8)}
+.maya-close{
+  width:30px;height:30px;border-radius:9px;border:1px solid rgba(146,170,206,.2);
+  background:rgba(9,15,28,.6);color:#8ea1bc;font-size:17px;line-height:1;cursor:pointer;
+}
+.maya-close:hover{color:#eaf1ff;border-color:rgba(146,170,206,.4)}
+.maya-channels{
+  display:flex;align-items:center;gap:8px;padding:9px 14px;border-bottom:1px solid rgba(146,170,206,.1);
+  font-family:'DM Mono',monospace;font-size:9.5px;letter-spacing:.1em;color:#6c7f99;
+}
+.maya-channels-label{margin-right:2px}
+.maya-channel{
+  display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border-radius:8px;
+  border:1px solid rgba(146,170,206,.16);background:rgba(9,15,28,.5);color:#8ea1bc;
+  font-family:'DM Sans',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0;
+  transition:all .25s;
+}
+.maya-channel svg{width:12px;height:12px}
+.maya-channel.is-sent{
+  color:#061019;background:linear-gradient(120deg,#48e0c0,#76a9ff);border-color:transparent;
+  transform:translateY(-1px);box-shadow:0 6px 14px rgba(72,224,192,.25);
+}
+.maya-messages{
+  flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;
+  scrollbar-width:thin;scrollbar-color:rgba(146,170,206,.25) transparent;
+}
+.maya-msg{max-width:86%;padding:10px 13px;border-radius:14px;font-size:13px;line-height:1.5;white-space:pre-line;word-wrap:break-word}
+.maya-msg.from-maya{
+  align-self:flex-start;color:#dbe7ff;background:rgba(23,40,58,.92);
+  border:1px solid rgba(146,170,206,.16);border-bottom-left-radius:5px;
+}
+.maya-msg.from-user{
+  align-self:flex-end;color:#061019;font-weight:500;
+  background:linear-gradient(120deg,#48e0c0,#79d6ff 70%,#76a9ff);border-bottom-right-radius:5px;
+}
+.maya-msg .maya-tag{
+  display:inline-block;margin-top:7px;padding:2px 7px;border-radius:6px;
+  font-family:'DM Mono',monospace;font-size:9px;letter-spacing:.1em;color:#b7a0ff;
+  border:1px solid rgba(183,160,255,.3);background:rgba(183,160,255,.08);
+}
+.maya-typing{display:inline-flex;gap:4px;align-items:center;height:16px}
+.maya-typing i{width:6px;height:6px;border-radius:50%;background:#48e0c0;display:block;animation:maya-typing 1s infinite}
+.maya-typing i:nth-child(2){animation-delay:.15s}
+.maya-typing i:nth-child(3){animation-delay:.3s}
+.maya-chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+.maya-chips button{
+  padding:6px 10px;border-radius:999px;cursor:pointer;font:inherit;font-size:11.5px;font-weight:600;
+  color:#cfe0f7;background:rgba(17,29,45,.8);border:1px solid rgba(146,170,206,.18);
+  transition:border-color .15s,background .15s;
+}
+.maya-chips button:hover{border-color:rgba(72,224,192,.5);background:rgba(23,40,58,.95)}
+.maya-form{display:flex;gap:8px;padding:10px 12px 10px;border-top:1px solid rgba(146,170,206,.12)}
+.maya-form input{
+  flex:1;min-width:0;padding:10px 12px;border-radius:11px;font:inherit;font-size:13px;
+  color:#eaf1ff;background:rgba(9,15,28,.8);border:1px solid rgba(146,170,206,.18);outline:none;
+}
+.maya-form input:focus{border-color:rgba(72,224,192,.55);box-shadow:0 0 0 3px rgba(72,224,192,.1)}
+.maya-form button{
+  width:40px;border:0;border-radius:11px;cursor:pointer;display:grid;place-items:center;color:#061019;
+  background:linear-gradient(120deg,#48e0c0,#76a9ff);
+}
+.maya-form button svg{width:17px;height:17px}
+.maya-footnote{margin:0;padding:0 14px 11px;font-size:10px;line-height:1.4;color:#6c7f99}
+@keyframes maya-bob{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-3px) rotate(1.5deg)}}
+@keyframes maya-blink{0%,42%,48%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+@keyframes maya-smile{0%,100%{stroke-width:3.2px}50%{stroke-width:3.7px}}
+@keyframes maya-think{0%,100%{transform:rotate(-4deg) scale(1)}50%{transform:rotate(4deg) scale(1.05)}}
+@keyframes maya-ping{0%{box-shadow:0 0 0 0 rgba(72,224,192,.55)}70%{box-shadow:0 0 0 9px rgba(72,224,192,0)}100%{box-shadow:0 0 0 0 rgba(72,224,192,0)}}
+@keyframes maya-typing{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-4px);opacity:1}}
+@media (max-width:520px){
+  .maya-root{right:12px;bottom:12px}
+  .maya-launcher-text{display:none}
+  .maya-launcher{padding:7px}
+  .maya-panel{height:min(72vh,540px);bottom:0}
+}
+@media (prefers-reduced-motion:reduce){
+  .maya-face,.maya-eye,.maya-ping,.maya-root.is-thinking .maya-face{animation:none}
+}

@@ -1,5 +1,6 @@
 from pathlib import Path
 import os, uuid
+from urllib.parse import quote
 from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -9,7 +10,8 @@ from .enterprise_graph import start_workflow, resume_workflow, workflow_snapshot
 from .experiment_store import list_experiments, get_experiment
 from .visualization import forecast_chart, explainability_chart, forecast_csv
 from .future_covariates import validate_future_covariates
-from .security import require_roles
+from .security import (SESSION_COOKIE,create_session_token,require_roles,session_user,
+                       simple_auth_enabled,verify_simple_credentials)
 from .monitoring import metrics_response
 from .enterprise_graph import cancel_workflow
 from functools import lru_cache
@@ -42,18 +44,61 @@ MODEL_OPTIONS=[
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
 ]
 
+PUBLIC_PATHS={"/login","/logout","/health","/favicon.ico"}
+
+def _safe_next(target):
+    if not target or not target.startswith("/") or target.startswith("//"):
+        return "/"
+    if target.startswith(("/login","/logout")):
+        return "/"
+    return target
+
+@app.middleware("http")
+async def simple_auth_gate(request:Request,call_next):
+    if not simple_auth_enabled():
+        return await call_next(request)
+    path=request.url.path
+    if path in PUBLIC_PATHS or path.startswith(("/static/","/media/")):
+        return await call_next(request)
+    if session_user(request) is None:
+        target=path+("?"+request.url.query if request.url.query else "")
+        return RedirectResponse(f"/login?next={quote(target,safe='/')}",status_code=303)
+    return await call_next(request)
+
+@app.get("/login",response_class=HTMLResponse)
+def login_page(request:Request,next:str="/"):
+    if session_user(request) is not None:
+        return RedirectResponse(_safe_next(next),status_code=303)
+    return templates.TemplateResponse(request,"login.html",{"next":_safe_next(next),"error":None,"username":""})
+
+@app.post("/login",response_class=HTMLResponse)
+def login_submit(request:Request,username:str=Form(""),password:str=Form(""),next:str=Form("/")):
+    if verify_simple_credentials(username,password):
+        response=RedirectResponse(_safe_next(next),status_code=303)
+        response.set_cookie(SESSION_COOKIE,create_session_token(username),max_age=7*86400,
+                            httponly=True,samesite="lax",secure=request.url.scheme=="https")
+        return response
+    return templates.TemplateResponse(request,"login.html",
+        {"next":_safe_next(next),"error":"Invalid username or password.","username":username},status_code=401)
+
+@app.get("/logout")
+def logout():
+    response=RedirectResponse("/login",status_code=303)
+    response.delete_cookie(SESSION_COOKIE)
+    return response
+
 @app.get("/",response_class=HTMLResponse)
 def home(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
+    return templates.TemplateResponse(request,"index.html",{"models":MODEL_OPTIONS})
 
 @app.get("/healthcare-demo",response_class=HTMLResponse)
 def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("healthcare_dashboard.html",{"request":request})
+    return templates.TemplateResponse(request,"healthcare_dashboard.html")
 
 
 @app.get("/healthcare-simulator",response_class=HTMLResponse)
 def healthcare_simulator_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("healthcare_simulator.html",{"request":request})
+    return templates.TemplateResponse(request,"healthcare_simulator.html")
 
 
 @lru_cache(maxsize=1)
@@ -158,7 +203,7 @@ async def upload(request:Request,file:UploadFile=File(...),user=Depends(require_
     try: cols=list(pd.read_csv(path,nrows=5).columns)
     except Exception as exc:
         path.unlink(missing_ok=True); raise HTTPException(400,f"Invalid CSV: {exc}")
-    return templates.TemplateResponse("config.html",{"request":request,"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
+    return templates.TemplateResponse(request,"config.html",{"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
 
 @app.post("/jobs")
 async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
@@ -228,7 +273,7 @@ def job_page(request:Request,job:str,user=Depends(require_roles("viewer","operat
         state["artifact"]=exp["payload"]["artifact"]
     progress=(exp or {}).get("payload",{}).get("progress",default_progress)
     message=(exp or {}).get("payload",{}).get("message")
-    return templates.TemplateResponse("job.html",{"request":request,"job":job,"state":state,"pending":pending,
+    return templates.TemplateResponse(request,"job.html",{"job":job,"state":state,"pending":pending,
         "chart_html":chart_html,"shap_html":shap_html,"next":snap["next"],"progress":progress,"message":message})
 
 @app.post("/jobs/{job}/approve")
@@ -248,7 +293,7 @@ def approve(job:str,decision:str=Form(...),notes:str=Form(""),approved_model:str
 
 @app.get("/history",response_class=HTMLResponse)
 def history(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
-    return templates.TemplateResponse("history.html",{"request":request,"experiments":list_experiments(100)})
+    return templates.TemplateResponse(request,"history.html",{"experiments":list_experiments(100)})
 
 @app.get("/jobs/{job}/forecast.csv")
 def download_forecast(job:str,user=Depends(require_roles("viewer","operator","reviewer"))):

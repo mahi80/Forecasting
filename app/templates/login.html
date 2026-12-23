@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sign in · ForecastIQ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="/static/login.css" rel="stylesheet">
+</head>
+<body class="lg-body">
+  <main class="lg-shell">
+    <section class="lg-card">
+      <a class="lg-brand" href="/login" aria-label="ForecastIQ">
+        <span class="lg-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M7 27l8-9 6 5 12-15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33" cy="8" r="3.4" fill="currentColor"/></svg></span>
+        <span><b>Forecast<span>IQ</span></b><small>DEMO SHOWCASE</small></span>
+      </a>
+      <h1>Sign in to continue</h1>
+      <p class="lg-sub">Enter your demo credentials to open the Forecasting Workbench and Healthcare Command Centre.</p>
+      {% if error %}<div class="lg-error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" action="/login" class="lg-form" autocomplete="off">
+        <input type="hidden" name="next" value="{{ next }}">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="{{ username }}" placeholder="test" required autofocus>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" placeholder="test" required>
+        <button type="submit" class="lg-btn">Sign in</button>
+      </form>
+      <div class="lg-demo-hint">
+        <span class="lg-chip">DEMO LOGIN</span>
+        <span>Username <code>test</code> · Password <code>test</code></span>
+        <button type="button" class="lg-fill" id="fill-demo">Fill demo credentials</button>
+      </div>
+      <p class="lg-note">Synthetic demonstration data only. No Google account is required.</p>
+    </section>
+    <div class="lg-glow lg-glow-a" aria-hidden="true"></div>
+    <div class="lg-glow lg-glow-b" aria-hidden="true"></div>
+  </main>
+  <script>
+    document.getElementById("fill-demo").addEventListener("click", function () {
+      document.getElementById("username").value = "test";
+      document.getElementById("password").value = "test";
+      document.querySelector(".lg-btn").focus();
+    });
+  </script>
+</body>
+</html>
