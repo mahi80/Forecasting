@@ -33,3 +33,10 @@
 .copilot-cost-inputs input{width:100%;min-width:0;padding:8px;border:1px solid var(--sim-line);border-radius:6px;background:rgba(7,17,29,.7);color:#e1edf8;font:10px 'DM Mono',monospace}
 @media(max-width:850px){.copilot-cost-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.copilot-cost-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.copilot-prompt-row{display:flex;flex-direction:column;gap:7px;margin:15px 0 12px}
+.copilot-prompt-row>label{font-size:9px;color:#b9cada}
+.copilot-prompt-row>div{display:flex;gap:8px}
+.copilot-prompt-row input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--sim-line);border-radius:7px;background:rgba(7,17,29,.7);color:#e5f1fb;font:10px 'DM Sans',sans-serif}
+.copilot-prompt-row small{font-size:8px;color:#7f94aa}
+@media(max-width:600px){.copilot-prompt-row>div{flex-direction:column}.copilot-prompt-row button{width:100%}}
