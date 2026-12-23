@@ -66,7 +66,7 @@
     ];
     $("comparison-body").innerHTML=rows.map(([label,before,after,suffix,inverse])=>{
       const delta=after-before;
-      return "<tr><td>"+label+"</td><td>"+fmt(before)+(suffix.includes("%")?"%":suffix.includes("days")?"":"")+"</td><td>"+fmt(after)+(suffix.includes("%")?"%":suffix.includes("days")?"":"")+"</td><td class=\""+(inverse?(delta<0?"delta-positive":delta>0?"delta-negative":""):(delta>0?"delta-positive":delta<0?"delta-negative":""))+"\">"+(delta>0?"+":delta<0?"−":"")+fmt(Math.abs(delta))+suffix+"</td></tr>";
+      return "<tr><td>"+label+"</td><td>"+fmt(before)+suffix+"</td><td>"+fmt(after)+suffix+"</td><td class=\""+(inverse?(delta<0?"delta-positive":delta>0?"delta-negative":""):(delta>0?"delta-positive":delta<0?"delta-negative":""))+"\">"+(delta>0?"+":delta<0?"−":"")+fmt(Math.abs(delta))+suffix+"</td></tr>";
     }).join("");
     const improvement=base.gapP80-scenario.gapP80;
     const msg=improvement>0.5
