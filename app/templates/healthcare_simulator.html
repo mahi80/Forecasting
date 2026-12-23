@@ -134,10 +134,10 @@
       </div>
       <div class="copilot-actions"><div><b>Ask the operations copilot</b><small>Example: What if demand rises 20% and capacity stays fixed?</small></div><button id="run-copilot" class="primary-btn" type="button">Analyse scenario ↗</button></div>
       <div id="copilot-status" class="flow-status">Ready · all figures are generated from reproducible synthetic scenarios.</div>
-      <div class="copilot-risk-card"><div><span class="risk-kicker">PREDICTED OPERATIONAL RISK</span><b id="copilot-risk">—</b></div><div><small>Peak day</small><strong id="copilot-peak-date">—</strong></div><div><small>Peak P90 wait</small><strong id="copilot-peak-wait">—</strong></div><p id="copilot-explanation">Run an analysis to identify the dominant bottleneck.</p></div>
+      <div class="copilot-risk-card"><div><span class="risk-kicker">PREDICTED OPERATIONAL RISK</span><b id="copilot-risk">—</b></div><div><small>Peak day</small><strong id="copilot-peak-date">—</strong></div><div><small>Peak P90 wait</small><strong id="copilot-peak-wait">—</strong></div><p id="copilot-explanation">Run an analysis to identify the dominant bottleneck.</p><ul id="copilot-actions-list" class="copilot-actions-list"></ul></div>
       <div class="copilot-grid">
         <div class="copilot-block"><span class="section-kicker">BOTTLENECK DIAGNOSIS</span><div id="copilot-bottlenecks" class="copilot-bottlenecks"></div></div>
-        <div class="copilot-block"><span class="section-kicker">OPTIMISED RESOURCE MIX</span><div id="copilot-policy" class="copilot-policy"><p>Optimisation results will appear here.</p></div><small id="copilot-solver" class="copilot-muted"></small></div>
+        <div class="copilot-block"><span class="section-kicker">OPTIMISED RESOURCE MIX</span><div id="copilot-policy" class="copilot-policy"><p>Optimisation results will appear here.</p></div><small id="copilot-solver" class="copilot-muted"></small><div class="copilot-alternatives"><b>Top feasible alternatives</b><div id="copilot-alternatives-list"></div></div></div>
       </div>
       <div class="copilot-results">
         <article><span>WAITING-TIME CHANGE</span><b id="copilot-wait-delta">—</b></article>
