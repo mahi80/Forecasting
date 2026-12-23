@@ -181,13 +181,17 @@ def build_decision_intelligence(
     alt_wait = alt["summary"]["mean_wait_minutes"]
     base_throughput = baseline["summary"]["mean_daily_throughput"]
     alt_throughput = alt["summary"]["mean_daily_throughput"]
-    baseline_overtime_cost = baseline["summary"]["mean_overtime_hours_per_day"] * costs["overtime_hour"]\n    alternative_overtime_cost = alt["summary"]["mean_overtime_hours_per_day"] * costs["overtime_hour"]\n    incremental_overtime_cost = alternative_overtime_cost - baseline_overtime_cost\n    incremental_cost = chosen["incremental_cost_per_day"] + incremental_overtime_cost
+    baseline_overtime_cost = baseline["summary"]["mean_overtime_hours_per_day"] * costs["overtime_hour"]
+    alternative_overtime_cost = alt["summary"]["mean_overtime_hours_per_day"] * costs["overtime_hour"]
+    incremental_overtime_cost = alternative_overtime_cost - baseline_overtime_cost
+    incremental_cost = chosen["incremental_cost_per_day"] + incremental_overtime_cost
     incremental_visits = max(0.0, alt_throughput - base_throughput)
     contribution = incremental_visits * costs["contribution_per_completed_visit"]
     financial = {
         "currency": "USD",
         "incremental_operating_cost_per_day": round(incremental_cost, 2),
-        "estimated_incremental_contribution_per_day": round(contribution, 2),\n        "estimated_overtime_cost_delta_per_day": round(incremental_overtime_cost, 2),
+        "estimated_incremental_contribution_per_day": round(contribution, 2),
+        "estimated_overtime_cost_delta_per_day": round(incremental_overtime_cost, 2),
         "estimated_net_impact_per_day": round(contribution - incremental_cost, 2),
         "estimated_payback_days": round(incremental_cost / max(0.01, contribution - incremental_cost), 1) if contribution > incremental_cost else None,
         "assumptions": costs,
