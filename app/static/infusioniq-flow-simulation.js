@@ -63,6 +63,8 @@
       data: {
         labels: data.daily.map(row => new Date(row.date + "T00:00:00").toLocaleDateString("en-US", {month:"short", day:"numeric"})),
         datasets: [
+          {label:"95% simulation range · lower", data:data.daily.map(row=>row.wait_ci_low), borderColor:"transparent", pointRadius:0, borderWidth:0},
+          {label:"95% simulation range · upper", data:data.daily.map(row=>row.wait_ci_high), borderColor:"transparent", backgroundColor:"rgba(72,224,192,.10)", pointRadius:0, borderWidth:0, fill:"-1"},
           {label:"Mean wait", data:data.daily.map(row=>row.mean_wait_minutes), borderColor:"#48e0c0", backgroundColor:"rgba(72,224,192,.08)", borderWidth:2, tension:.3, pointRadius:2},
           {label:"P90 wait", data:data.daily.map(row=>row.p90_wait_minutes), borderColor:"#b7a0ff", borderDash:[5,4], borderWidth:2, tension:.3, pointRadius:2}
         ]
