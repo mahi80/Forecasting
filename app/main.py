@@ -17,6 +17,7 @@ import tempfile
 from demos.healthcare.generate_synthetic_data import generate as generate_healthcare_data
 from demos.healthcare.run_demo import run as run_healthcare_demo
 from .healthcare_simulator import router as healthcare_simulator_router
+from .healthcare_flow_simulation import build_flow_simulation
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -83,6 +84,25 @@ def _healthcare_demo_payload():
         "forecast_method":"Weekday seasonal-naive reference",
         "capacity_reference_hours":round(recent_capacity,1),
     }
+
+
+@app.get("/api/healthcare-flow-simulation")
+def healthcare_flow_simulation(
+    chairs: int | None = None,
+    nurses: int = 8,
+    pharmacists: int = 2,
+    demand_multiplier: float = 1.0,
+    duration_multiplier: float = 1.0,
+    extra_operating_hours: float = 0.0,
+    replications: int = 30,
+    seed: int = 42,
+    user=Depends(require_roles("viewer", "operator", "reviewer")),
+):
+    return build_flow_simulation(
+        chairs=chairs, nurses=nurses, pharmacists=pharmacists,
+        demand_multiplier=demand_multiplier, duration_multiplier=duration_multiplier,
+        extra_operating_hours=extra_operating_hours, replications=replications, seed=seed,
+    )
 
 
 @app.get("/api/healthcare-demo")
