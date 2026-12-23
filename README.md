@@ -64,7 +64,7 @@ The `production-platform-hardening` branch adds a Redis/Celery durable queue, OI
 
 ## Healthcare capacity intelligence demo
 
-The `wrapt-healthcare-demo` branch adds a healthcare operations showcase using reproducible synthetic infusion-centre data. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
+The `production-platform-hardening` branch includes a healthcare operations showcase using reproducible synthetic infusion-centre data, plus an interactive capacity command centre. It demonstrates facility-level forecasting for scheduled demand, attended visits and chair-hour utilization, with a chronological holdout benchmark and exported forecasts.
 
 Quick start:
 
@@ -73,7 +73,7 @@ python demos/healthcare/generate_synthetic_data.py --output data/healthcare_demo
 python demos/healthcare/run_demo.py --input data/healthcare_demo.csv --output-dir artifacts/healthcare_demo
 ```
 
-See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
+Run the FastAPI application and open `/healthcare-demo` for the interactive command centre. See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
 
 **Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
 
