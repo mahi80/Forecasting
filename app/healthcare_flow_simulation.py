@@ -106,7 +106,8 @@ def _simulate_replication(
                     "pharmacy_ready_hour": round(prep_end, 2),
                     "treatment_start_hour": round(treatment_start, 2),
                     "discharge_hour": round(treatment_end, 2),
-                    "chair": chair_index + 1,\n                    "complexity": ["short", "standard", "extended"][int(complexity[patient_index])],
+                    "chair": chair_index + 1,
+                    "complexity": ["short", "standard", "extended"][int(complexity[patient_index])],
                     "wait_minutes": round(wait * 60.0, 1),
                 })
 
@@ -200,7 +201,12 @@ def build_flow_simulation(
     return {
         "data_label": "Synthetic discrete-event simulation",
         "model": "Resource-constrained patient-flow DES with synthetic arrival waves and treatment-complexity mix",
-        "synthetic_profile": {\n            "arrival_pattern": "Morning and afternoon peaks plus background arrivals",\n            "treatment_mix": {"short": 0.34, "standard": 0.43, "extended": 0.23},\n            "cancellation_rate": 0.03, "no_show_rate_of_remaining": 0.06,\n            "provenance": "Designed illustrative assumptions; not estimated from a named facility or published facility dataset",\n        },
+        "synthetic_profile": {
+            "arrival_pattern": "Morning and afternoon peaks plus background arrivals",
+            "treatment_mix": {"short": 0.34, "standard": 0.43, "extended": 0.23},
+            "cancellation_rate": 0.03, "no_show_rate_of_remaining": 0.06,
+            "provenance": "Designed illustrative assumptions; not estimated from a named facility or published facility dataset",
+        },
         "as_of": payload["as_of"],
         "assumptions": {
             "chairs": chair_count, "nurses": nurse_count, "pharmacists": pharmacy_count,
