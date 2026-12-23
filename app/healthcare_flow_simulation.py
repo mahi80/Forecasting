@@ -157,6 +157,8 @@ def build_flow_simulation(
             "completed": int(round(float(np.mean([r["completed"] for r in sample])))),
             "mean_wait_minutes": round(float(np.mean([r["mean_wait_minutes"] for r in sample])), 1),
             "p90_wait_minutes": round(float(np.quantile([r["p90_wait_minutes"] for r in sample], .9)), 1),
+            "wait_ci_low": round(float(np.quantile([r["mean_wait_minutes"] for r in sample], .025)), 1),
+            "wait_ci_high": round(float(np.quantile([r["mean_wait_minutes"] for r in sample], .975)), 1),
             "overtime_hours": round(float(np.mean([r["overtime_hours"] for r in sample])), 2),
         })
 
@@ -176,9 +178,18 @@ def build_flow_simulation(
             "mean_daily_throughput": round(float(np.mean(completions)), 1),
             "mean_chair_utilisation_percent": round(float(np.mean(utilisation)), 1),
             "days_with_overtime": int(sum(1 for row in daily_summary if row["overtime_hours"] > 0)),
+            "mean_wait_ci_low": round(float(np.quantile(waits, .025)), 1),
+            "mean_wait_ci_high": round(float(np.quantile(waits, .975)), 1),
+            "throughput_ci_low": round(float(np.quantile(completions, .025)), 1),
+            "throughput_ci_high": round(float(np.quantile(completions, .975)), 1),
         },
         "daily": daily_summary,
         "sample_timeline": first_timeline,
+        "resource_snapshot": {
+            "chairs": [{"id": f"CHAIR-{i+1:02d}", "status": "occupied" if any(row["chair"] == i+1 for row in first_timeline) else "available", "patient": next((row["patient"] for row in first_timeline if row["chair"] == i+1), None)} for i in range(chair_count)],
+            "nurses": [{"id": f"NURSE-{i+1:02d}", "status": "assigned" if i < min(nurse_count, len(first_timeline)) else "available", "skill": "General infusion · synthetic" } for i in range(nurse_count)],
+            "pharmacy_stations": [{"id": f"PHARM-{i+1:02d}", "status": "preparing" if i < min(pharmacy_count, len(first_timeline)) else "available"} for i in range(pharmacy_count)],
+        },
         "validation_status": "Synthetic assumptions only — not calibrated or validated against a facility.",
         "disclaimer": "Illustrative planning simulation only. No patient records, clinical decisions, or real-time facility state are represented.",
     }
