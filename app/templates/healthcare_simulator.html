@@ -43,8 +43,29 @@
       </section>
     </div>
     <section class="panel actions-panel"><div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL OPTIONS</span><h3>Where could capacity improve?</h3><p>Simple scenario levers ranked by their modelled effect. Review with authorised operations staff.</p></div><span class="panel-chip">RULE-BASED COMPARISON</span></div><div id="options-grid" class="options-grid"><div class="loading-row">Calculating options…</div></div><div class="signals-disclaimer">These are mathematical scenario comparisons, not an optimiser, staffing directive, or automated patient rescheduling recommendation.</div></section>
+    <section class="panel flow-twin-panel" aria-labelledby="flow-twin-title">
+      <div class="panel-heading"><div><span class="section-kicker">05 / PATIENT-FLOW DIGITAL TWIN</span><h3 id="flow-twin-title">Simulate the infusion journey</h3><p>Run seeded stochastic replications across arrivals, assessment, pharmacy preparation, chair assignment, infusion and discharge.</p></div><span class="panel-chip">SYNTHETIC DES · EXPERIMENTAL</span></div>
+      <div class="flow-controls">
+        <label class="flow-control"><span>Nursing team</span><output id="flow-nurses-out">8</output><input id="flow-nurses" type="range" min="2" max="20" value="8"></label>
+        <label class="flow-control"><span>Pharmacy stations</span><output id="flow-pharmacy-out">2</output><input id="flow-pharmacy" type="range" min="1" max="8" value="2"></label>
+        <label class="flow-control"><span>Demand multiplier</span><output id="flow-demand-out">1.0×</output><input id="flow-demand" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+        <label class="flow-control"><span>Simulation replications</span><output id="flow-reps-out">30</output><input id="flow-reps" type="range" min="5" max="100" step="5" value="30"></label>
+      </div>
+      <div class="flow-actions"><p>Uses the chair count, occupancy duration and operating-hour scenario above. Each run is reproducible for the same inputs and seed.</p><button id="run-flow-simulation" class="ghost-btn" type="button">↻ Run flow simulation</button></div>
+      <div id="flow-status" class="flow-status" role="status">Ready to simulate synthetic patient flow.</div>
+      <div class="flow-kpis">
+        <article class="sim-kpi"><span>MEAN WAIT TO INFUSION</span><b id="flow-mean-wait">—</b><small>Across simulated patient-days</small></article>
+        <article class="sim-kpi"><span>P90 DAILY WAIT</span><b id="flow-p90-wait">—</b><small>Tail waiting-time indicator</small></article>
+        <article class="sim-kpi"><span>DAILY THROUGHPUT</span><b id="flow-throughput">—</b><small>Completed synthetic visits</small></article>
+        <article class="sim-kpi"><span>MEAN OVERTIME</span><b id="flow-overtime">—</b><small>Hours per operating day</small></article>
+      </div>
+      <div class="flow-chart-wrap"><canvas id="flow-chart" aria-label="Simulated daily mean and P90 patient waiting times"></canvas></div>
+      <div class="flow-table-wrap"><table class="scenario-table flow-daily-table"><thead><tr><th>DATE</th><th>ARRIVALS</th><th>COMPLETED</th><th>MEAN WAIT</th><th>P90 WAIT</th><th>OVERTIME</th></tr></thead><tbody id="flow-daily-body"><tr><td colspan="6">Run the simulation to see daily results.</td></tr></tbody></table></div>
+      <details class="flow-timeline"><summary>Inspect sample synthetic patient journeys</summary><div class="flow-table-wrap"><table class="scenario-table"><thead><tr><th>SIMULATED ID</th><th>ARRIVAL</th><th>ASSESSMENT READY</th><th>DRUG READY</th><th>INFUSION START</th><th>DISCHARGE</th><th>WAIT</th></tr></thead><tbody id="flow-timeline-body"><tr><td colspan="7">No sample journey yet.</td></tr></tbody></table></div></details>
+      <p class="flow-disclaimer">Prototype limitation: this is a synthetic resource-constrained DES, not a facility-calibrated twin. Arrival and service-time distributions are illustrative. Staffing skill mix, chair compatibility, treatment-specific protocols, breaks, cancellations and real-time integrations are not yet modelled. Validate all assumptions with operational owners before decision use.</p>
+    </section>
     <footer class="dashboard-footer"><div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div><div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div><a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a></footer>
   </main>
 </div>
-<script src="/static/infusioniq-simulator.js"></script>
+<script src="/static/infusioniq-simulator.js"></script>\n<script src="/static/infusioniq-flow-simulation.js"></script>
 </body></html>
