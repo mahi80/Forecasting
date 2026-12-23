@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 
 from app.healthcare_simulator import build_simulator_payload
 
