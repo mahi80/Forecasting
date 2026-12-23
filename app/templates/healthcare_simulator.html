@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090f1c">
+  <title>InfusionIQ · Capacity Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet"><link href="/static/infusioniq-simulator.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="hc-body">
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="/healthcare-demo"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5v30M5 20h30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"/></svg></span><span><b>infusion<span>IQ</span></b><small>CAPACITY INTELLIGENCE</small></span></a>
+    <div class="workspace-label">WORKSPACE</div>
+    <a class="nav-item" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre</a>
+    <a class="nav-item active" href="/healthcare-simulator"><span class="nav-icon">⌘</span> Capacity simulator <span class="nav-dot"></span></a>
+    <a class="nav-item muted" href="/#"><span class="nav-icon">⌁</span> Forecasting workbench</a>
+    <div class="sidebar-bottom"><div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div><a class="nav-item muted" href="/">← Workbench home</a></div>
+  </aside>
+  <main class="main-content sim-main">
+    <header class="topbar"><div class="crumbs"><span>OPERATIONS</span><i>/</i><b>Capacity simulator</b></div><div class="top-actions"><span class="live-pill"><i></i> DEMO ENVIRONMENT</span><span class="avatar">IQ</span></div></header>
+    <section class="page-heading sim-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span> DECISION INTELLIGENCE / 05</div><h1>Model the <em>next move.</em></h1><p>Stress-test demand, capacity and operating assumptions before the planning huddle.</p></div><div class="heading-meta"><span class="synthetic-tag">SYNTHETIC DATA</span></div></section>
+    <section class="sim-hero"><div class="sim-hero-copy"><span class="insight-kicker">WHAT-IF CAPACITY LAB</span><h2>What happens when demand moves?</h2><p>Adjust facility assumptions and compare chair-hour pressure across three demand quantiles. Every result recalculates from the same synthetic forecast.</p></div><div class="sim-hero-mark"><span>↗</span><small>SCENARIO<br>ENGINE</small></div></section>
+    <div class="sim-layout">
+      <section class="panel controls-panel">
+        <div class="panel-heading"><div><span class="section-kicker">01 / SCENARIO INPUTS</span><h3>Change the operating plan</h3><p>Start with the current synthetic facility baseline.</p></div><button id="reset-btn" class="ghost-btn" type="button">↺ Reset</button></div>
+        <div class="control-group"><div class="control-label"><label for="chairs">Available infusion chairs</label><output id="chairs-out">—</output></div><input id="chairs" type="range" min="4" max="24" step="1" value="10"><div class="range-hints"><span>4 chairs</span><span>24 chairs</span></div></div>
+        <div class="control-group"><div class="control-label"><label for="hours">Additional operating hours / day</label><output id="hours-out">0 h</output></div><input id="hours" type="range" min="0" max="4" step=".5" value="0"><div class="range-hints"><span>No extension</span><span>+4 hours</span></div></div>
+        <div class="control-group"><div class="control-label"><label for="uplift">Demand change</label><output id="uplift-out">0%</output></div><input id="uplift" type="range" min="-20" max="40" step="5" value="0"><div class="range-hints"><span>−20%</span><span>+40%</span></div></div>
+        <div class="control-group"><div class="control-label"><label for="duration">Average chair occupancy duration</label><output id="duration-out">— h</output></div><input id="duration" type="range" min="1.5" max="4" step=".05" value="2.7"><div class="range-hints"><span>1.5 h</span><span>4 h</span></div></div>
+        <div class="control-note"><span>ⓘ</span><p>Assumptions are illustrative. The prototype does not include patient-level scheduling, chair compatibility, staff-skill rules or clinical workflow constraints.</p></div>
+      </section>
+      <section class="sim-results">
+        <div class="sim-kpis">
+          <article class="sim-kpi"><span>AVERAGE P50 UTILISATION</span><b id="avg-util">—</b><small>Across next 14 days</small></article>
+          <article class="sim-kpi"><span>P80 CAPACITY GAP</span><b id="gap-p80">—</b><small>Chair-hours above capacity</small></article>
+          <article class="sim-kpi"><span>P95 PRESSURE DAYS</span><b id="pressure-days">—</b><small>Days above 90% utilisation</small></article>
+        </div>
+        <article class="panel forecast-panel"><div class="panel-heading"><div><span class="section-kicker">02 / UNCERTAINTY-AWARE FORECAST</span><h3>Demand against available chair-hours</h3><p>P50 / P80 / P95 demand translated into chair-hour requirements.</p></div><span class="panel-chip">NEXT 14 DAYS</span></div><div class="quantile-legend"><span><i class="qdot p50"></i>P50 expected</span><span><i class="qdot p80"></i>P80 elevated</span><span><i class="qdot p95"></i>P95 high-demand</span><span><i class="qdot cap"></i>Available capacity</span></div><div class="sim-chart-wrap"><canvas id="scenario-chart" aria-label="Quantile chair-hour forecast compared with available capacity"></canvas></div><div class="chart-foot"><span><i class="foot-dot"></i> Quantiles use empirical residual offsets from synthetic history</span><span>Illustrative · not validated</span></div></article>
+        <article class="panel compare-panel"><div class="panel-heading"><div><span class="section-kicker">03 / DECISION COMPARISON</span><h3>Baseline vs your scenario</h3><p>Understand the impact of the assumptions you changed.</p></div><span class="panel-chip">LIVE RECALCULATION</span></div><div class="table-scroll"><table class="scenario-table"><thead><tr><th>METRIC</th><th>BASELINE</th><th>YOUR SCENARIO</th><th>CHANGE</th></tr></thead><tbody id="comparison-body"><tr><td colspan="4">Loading forecast…</td></tr></tbody></table></div><div id="scenario-insight" class="scenario-insight"><span>✳</span><p>Loading scenario explanation…</p></div></article>
+      </section>
+    </div>
+    <section class="panel actions-panel"><div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL OPTIONS</span><h3>Where could capacity improve?</h3><p>Simple scenario levers ranked by their modelled effect. Review with authorised operations staff.</p></div><span class="panel-chip">RULE-BASED COMPARISON</span></div><div id="options-grid" class="options-grid"><div class="loading-row">Calculating options…</div></div><div class="signals-disclaimer">These are mathematical scenario comparisons, not an optimiser, staffing directive, or automated patient rescheduling recommendation.</div></section>
+    <footer class="dashboard-footer"><div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div><div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div><a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a></footer>
+  </main>
+</div>
+<script src="/static/infusioniq-simulator.js"></script>
+</body></html>
