@@ -69,7 +69,7 @@
     capacityChart = new Chart(ctx,{type:"bar",data:{labels:future.map(x=>shortDate(x.date,{weekday:"short",day:"numeric"})),datasets:[
       {label:"Forecast chair-hours",data:future.map(x=>x.chair_hours_used),backgroundColor:"rgba(183,160,255,.82)",borderRadius:4,maxBarThickness:24},
       {label:"Planned capacity",data:future.map(x=>x.capacity_reference_hours),backgroundColor:"rgba(85,111,139,.35)",borderColor:"rgba(119,147,178,.4)",borderWidth:1,borderRadius:4,maxBarThickness:24}
-    ]},options:{...common,plugins:{...common.plugins,legend:{display:false},tooltip:{...common.plugins.tooltip,callbacks:{
+    ]},options:{...common,plugins:{...common.plugins,legend:{display:false},tooltip:{...common.plugins.tooltip,filter:()=>true,callbacks:{
       label:(c)=>c.dataset.label+": "+Number(c.parsed.y).toFixed(1)+" h",
       afterBody:(items)=>{
         const item=items.find(i=>i.datasetIndex===0) || items[0];
