@@ -135,7 +135,8 @@ def healthcare_decision_intelligence(
             "pharmacy_station_hour": pharmacy_station_hour_cost,
             "overtime_hour": overtime_hour_cost,
             "contribution_per_completed_visit": contribution_per_visit,
-        },\n    )
+        },
+    )
 
 
 @app.get("/api/healthcare-demo")
