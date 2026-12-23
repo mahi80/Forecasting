@@ -133,7 +133,7 @@ def build_decision_intelligence(
     cost_overrides: dict[str, float] | None = None,
     budget_per_day: float = 1800.0,
 ) -> dict[str, Any]:
-    costs = {**DEFAULT_COSTS, **(cost_overrides or {})}
+    costs = {key: float(np.clip(value, 0, 10000)) for key, value in {**DEFAULT_COSTS, **(cost_overrides or {})}.items() if key in DEFAULT_COSTS}
     constraints = {**DEFAULT_CAPACITY, "budget_per_day": float(np.clip(budget_per_day, 0, 10000))}
     baseline = build_flow_simulation(
         chairs=chairs, nurses=nurses, pharmacists=pharmacists,
@@ -193,7 +193,7 @@ def build_decision_intelligence(
         "estimated_incremental_contribution_per_day": round(contribution, 2),
         "estimated_overtime_cost_delta_per_day": round(incremental_overtime_cost, 2),
         "estimated_net_impact_per_day": round(contribution - incremental_cost, 2),
-        "estimated_payback_days": round(incremental_cost / max(0.01, contribution - incremental_cost), 1) if contribution > incremental_cost else None,
+        "estimated_payback_days": (0.0 if incremental_cost <= 0 and contribution - incremental_cost > 0 else round(incremental_cost / max(0.01, contribution - incremental_cost), 1)) if contribution > incremental_cost else None,
         "assumptions": costs,
         "note": "Illustrative planning economics only. Replace every rate with facility finance-approved costs and contribution margins; no revenue is guaranteed.",
     }
