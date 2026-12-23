@@ -52,3 +52,7 @@
 .alternative-row strong{font:9px 'DM Mono',monospace;color:#e0ebf6}
 .alternative-row small{grid-column:2/-1;font-size:8px;color:#8499af}
 @media(max-width:600px){.alternative-row{grid-template-columns:18px 1fr}.alternative-row strong{grid-column:2}.alternative-row small{grid-column:2}}
+
+#copilot-profile{grid-column:1/-1;padding-top:10px;border-top:1px solid var(--sim-line)}
+#copilot-profile b{color:#d2e0ee}
+#copilot-profile p{margin:5px 0;color:#8da3b9}
