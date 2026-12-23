@@ -21,6 +21,7 @@ from demos.healthcare.generate_synthetic_data import generate as generate_health
 from demos.healthcare.run_demo import run as run_healthcare_demo
 from demos.healthcare.connectors import get_connector_catalog
 from .healthcare_simulator import router as healthcare_simulator_router
+from .healthcare_flow_simulation import router as healthcare_flow_simulation_router
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
@@ -28,6 +29,7 @@ templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
 app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
 app.include_router(healthcare_simulator_router)
+app.include_router(healthcare_flow_simulation_router)
 MEDIA=BASE/"docs"/"assets"
 if MEDIA.is_dir():
     app.mount("/media",StaticFiles(directory=str(MEDIA)),name="media")

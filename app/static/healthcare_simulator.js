@@ -266,6 +266,9 @@
     renderComparison(baseline, scenario);
     renderOptions(scenario);
     updateLocalBanner(scenario);
+    document.dispatchEvent(new CustomEvent("simulator:update", {
+      detail: { config: { ...config }, defaultDurationHours: payload.default_duration_hours }
+    }));
     scheduleOptimize(260);
   }
 
@@ -503,6 +506,9 @@
         $("options-grid").innerHTML = '<div class="loading-row">Scenario options unavailable.</div>';
         renderOptimizationError(error.message || "Forecast unavailable.");
         renderBottleneckError(error.message || "Forecast unavailable.");
+        document.dispatchEvent(new CustomEvent("simulator:error", {
+          detail: { message: error.message || "Forecast unavailable." }
+        }));
       });
   }
 

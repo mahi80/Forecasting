@@ -9,6 +9,7 @@
 - Baseline-versus-scenario comparison, with a light RAG status for each scenario.
 - Bottleneck intelligence: a primary binding constraint, five constraint signals, sensitivity levers, peak pressure days, and explicit data gaps.
 - An OR-Tools CP-SAT capacity optimiser that selects a target-aligned chair and day-specific extra-hours plan.
+- A patient-flow discrete-event simulation engine integrated on the same page as section 06 (see [Patient-flow simulation guide](INFUSIONIQ_PATIENT_FLOW_SIMULATION.md)).
 
 All figures are illustrative synthetic planning estimates. They are not a live facility forecast, clinical prediction, or validated operational recommendation.
 
@@ -77,19 +78,19 @@ Illustrative planning cost units (not prices, tariffs or real staffing costs):
 
 The response reports solver status (`OPTIMAL` or `FEASIBLE`), wall time, candidates evaluated, baseline versus plan gap, added chairs, total extra hours, days with extra hours, P80 coverage, incremental cost, shortage penalty, total objective, and a day-by-day schedule. Bounds come from `ScenarioRequest` (`chairs` 4–24, `extra_hours` 0–4, `demand_uplift_percent` −20–40, `avg_duration_hours` 1.5–4). `CAPACITY_OPTIMIZER_MAX_SECONDS` (default 2.0) caps total solver time, split across chair candidates.
 
-Both API endpoints require the existing role-based session (`viewer`, `operator` or `reviewer`).
+All healthcare simulator API endpoints require the existing role-based session (`viewer`, `operator` or `reviewer`).
 
 ## API and UI
 
-- `GET /healthcare-simulator` — the light RAG simulator page.
+- `GET /healthcare-simulator` — the light RAG simulator page, including the integrated patient-flow simulation section.
 - `GET /api/healthcare-simulator` — default synthetic forecast, planning assumptions and optimiser availability.
 - `POST /api/healthcare-simulator/optimize` — scenario evaluation, OR-Tools plan and bottleneck intelligence for a scenario configuration.
+- `GET /api/healthcare-flow-simulation` — seeded synthetic discrete-event patient-flow simulation; see the [patient-flow guide](INFUSIONIQ_PATIENT_FLOW_SIMULATION.md).
 
 ## Important limitations
 
 - All data is synthetic and deterministic. No facility systems or patient records are connected.
-- This is an aggregate chair-hour calculator, not a discrete-event or digital-twin patient-flow simulation.
-- It does not model appointment-level schedules, chair compatibility, staff skill mix, medication preparation, breaks, chair turnover, or real staffing constraints.
+- The aggregate chair-hour calculator, optimiser and bottleneck intelligence do not model appointment-level schedules, chair compatibility, staff skill mix, medication preparation, breaks, chair turnover, or real staffing constraints. Section 06 adds a prototype discrete-event patient-flow view with simplified resource pools, but it is not a validated digital twin or facility-calibrated model.
 - Rule-based option cards are simple scenario comparisons; the OR-Tools plan optimises the aggregate chair-hour model only.
 - P50/P80/P95 quantiles are empirical synthetic residual quantiles, not calibrated real-world coverage guarantees.
 - Cost units are illustrative and deliberately not currency-denominated.

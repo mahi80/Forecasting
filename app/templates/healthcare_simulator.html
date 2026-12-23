@@ -226,9 +226,97 @@
         <div class="signals-disclaimer">Synthetic demonstration data only. Bottleneck labels are planning prompts from an aggregate chair-hour model, not automated staffing, rescheduling or patient-care recommendations.</div>
       </section>
 
+      <section class="panel flow-panel" id="patient-flow">
+        <div class="panel-heading">
+          <div><span class="section-kicker">06 / PATIENT-FLOW SIMULATION ENGINE</span><h3>Simulate the infusion journey</h3><p>Seeded discrete-event replications walk arrivals through assessment, pharmacy preparation, chair + nurse treatment and discharge using the scenario above.</p></div>
+          <div class="panel-actions"><span class="panel-chip" id="flow-status-chip">STANDBY</span><button class="inspect-btn" id="flow-run-btn" type="button">Run simulation ↻</button></div>
+        </div>
+        <div class="flow-scenario-bar">
+          <span class="panel-chip" id="flow-scenario-chip">SYNCING SCENARIO…</span>
+          <span class="flow-repro" id="flow-repro-chip">Seed 42 · reproducible for identical inputs</span>
+        </div>
+        <div class="flow-controls">
+          <div class="flow-control">
+            <div class="control-label"><label for="flow-nurses">Nurses available</label><output id="flow-nurses-out">8 nurses</output></div>
+            <input id="flow-nurses" type="range" min="2" max="20" step="1" value="8">
+            <div class="range-hints"><span>2 nurses</span><span>20 nurses</span></div>
+          </div>
+          <div class="flow-control">
+            <div class="control-label"><label for="flow-pharmacists">Pharmacy prep stations</label><output id="flow-pharmacists-out">2 stations</output></div>
+            <input id="flow-pharmacists" type="range" min="1" max="8" step="1" value="2">
+            <div class="range-hints"><span>1 station</span><span>8 stations</span></div>
+          </div>
+          <div class="flow-control">
+            <div class="control-label"><label for="flow-replications">Seeded replications</label><output id="flow-replications-out">30 runs</output></div>
+            <input id="flow-replications" type="range" min="5" max="100" step="5" value="30">
+            <div class="range-hints"><span>5 runs</span><span>100 runs</span></div>
+          </div>
+        </div>
+        <div class="optimizer-note flow-sync-note"><span>ⓘ</span><p>Infusion chairs, extra operating hours, demand change and occupancy duration sync from section 01. Each replication simulates the same 14-day synthetic horizon with a fixed seed, so identical inputs reproduce identical results. Arrivals are booked to complete by closing when capacity allows; queueing and long treatments can still create overtime. Pharmacy stations are parallel preparation resources; nurses cover assessment and treatment.</p></div>
+        <div id="flow-status" class="flow-status" role="status">Loading synthetic patient-flow model…</div>
+        <div class="flow-kpis" aria-label="Patient-flow simulation metrics">
+          <article class="flow-kpi" id="flow-kpi-wait">
+            <div class="flow-kpi-head"><small>MEAN WAIT TO INFUSION</small><span class="status-pill" id="flow-wait-pill">—</span></div>
+            <b id="flow-mean-wait">—<small>min</small></b>
+            <span>Arrival to infusion start, per patient</span>
+          </article>
+          <article class="flow-kpi" id="flow-kpi-p90">
+            <div class="flow-kpi-head"><small>P90 DAILY WAIT</small><span class="status-pill" id="flow-p90-pill">—</span></div>
+            <b id="flow-p90-wait">—<small>min</small></b>
+            <span>90th percentile of daily P90 waits</span>
+          </article>
+          <article class="flow-kpi" id="flow-kpi-throughput">
+            <div class="flow-kpi-head"><small>DAILY THROUGHPUT</small><span class="panel-chip">SEEDED MEAN</span></div>
+            <b id="flow-throughput">—<small>/day</small></b>
+            <span>Completed simulated visits per day</span>
+          </article>
+          <article class="flow-kpi" id="flow-kpi-overtime">
+            <div class="flow-kpi-head"><small>MEAN DAILY OVERTIME</small><span class="status-pill" id="flow-overtime-pill">—</span></div>
+            <b id="flow-overtime">—<small>h/day</small></b>
+            <span id="flow-overtime-note">Beyond the opening window</span>
+          </article>
+          <article class="flow-kpi" id="flow-kpi-util">
+            <div class="flow-kpi-head"><small>CHAIR UTILISATION</small><span class="status-pill" id="flow-util-pill">—</span></div>
+            <b id="flow-util">—<small>%</small></b>
+            <span id="flow-util-note">Treatment hours over chair-hours</span>
+          </article>
+        </div>
+        <div class="flow-chart-card">
+          <div class="flow-card-head">
+            <div><h4>Waiting time by forecast day</h4><p>Mean and daily P90 minutes from arrival to infusion start, averaged across seeded replications.</p></div>
+            <div class="quantile-legend flow-legend"><span><i class="qdot p50"></i>Mean wait</span><span><i class="qdot p80"></i>P90 daily wait</span></div>
+          </div>
+          <div class="flow-chart-wrap"><canvas id="flow-chart" aria-label="Daily mean and P90 waiting time from the patient-flow simulation"></canvas></div>
+          <div class="chart-foot"><span><i class="foot-dot"></i> Synthetic arrivals and lognormal service times across the 14-day horizon</span><span id="flow-chart-foot">Minutes from arrival to infusion start</span></div>
+        </div>
+        <div class="flow-table-card">
+          <div class="flow-card-head">
+            <div><h4>Daily flow output</h4><p>Mean across replications unless marked P90.</p></div>
+            <span class="panel-chip" id="flow-daily-chip">14 DAYS</span>
+          </div>
+          <div class="table-scroll flow-table-scroll">
+            <table class="flow-table">
+              <thead><tr><th>DATE</th><th>ARRIVALS</th><th>COMPLETED</th><th>MEAN WAIT</th><th>P90 WAIT</th><th>CHAIR UTIL</th><th>OVERTIME</th></tr></thead>
+              <tbody id="flow-daily-body"><tr><td colspan="7">Running simulation…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <details class="flow-timeline" open>
+          <summary><span>Sample synthetic patient journeys</span><span class="flow-timeline-hint" id="flow-timeline-note">First simulated day · up to 30 visits</span></summary>
+          <p class="flow-timeline-caption">Inspection copy from replication 1. Times are hours from the day's opening window; wait is arrival to infusion start and includes assessment and pharmacy queueing. SYN IDs are generated, not real patients.</p>
+          <div class="table-scroll flow-timeline-scroll">
+            <table class="flow-table flow-timeline-table">
+              <thead><tr><th>SIM ID</th><th>ARRIVAL</th><th>ASSESSED</th><th>PHARMACY READY</th><th>INFUSION START</th><th>CHAIR</th><th>DISCHARGE</th><th>WAIT</th></tr></thead>
+              <tbody id="flow-timeline-body"><tr><td colspan="8">Running simulation…</td></tr></tbody>
+            </table>
+          </div>
+        </details>
+        <div class="signals-disclaimer">Synthetic prototype discrete-event simulation only. Arrivals, durations and resource calendars are illustrative; the model is not calibrated to a facility, is not a validated digital twin and does not model clinical priority, chair/equipment compatibility, staff skill mix, breaks, cancellations, no-shows, pharmacy inventory, lab readiness or emergency interruptions. Demo RAG guardrails (mean wait ≤30 min green / ≤60 min amber; P90 wait ≤45 min green / ≤90 min amber; mean overtime ≤0.5 h green / ≤1.5 h amber; chair utilisation &gt;85% amber / &gt;95% red) are illustrative thresholds, not clinical or staffing standards. Do not use for patient scheduling, clinical decisions or staffing directives.</div>
+      </section>
+
       <section class="panel actions-panel">
         <div class="panel-heading">
-          <div><span class="section-kicker">06 / RULE-BASED LEVERS</span><h3>Where could capacity improve?</h3><p>Simple one-step comparisons from your current scenario. The OR-Tools plan above handles combined and day-specific choices.</p></div>
+          <div><span class="section-kicker">07 / RULE-BASED LEVERS</span><h3>Where could capacity improve?</h3><p>Simple one-step comparisons from your current scenario. The OR-Tools plan above handles combined and day-specific choices.</p></div>
           <span class="panel-chip">RULE-BASED COMPARISON</span>
         </div>
         <div id="options-grid" class="options-grid"><div class="loading-row">Calculating options…</div></div>
@@ -243,6 +331,7 @@
     </main>
   </div>
 
+  <script src="/static/healthcare_flow_simulation.js"></script>
   <script src="/static/healthcare_simulator.js"></script>
   {% include "_maya.html" %}
 </body>
