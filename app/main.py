@@ -43,7 +43,7 @@ def home(request:Request,user=Depends(require_roles("viewer","operator","reviewe
     return templates.TemplateResponse("index.html",{"request":request,"models":MODEL_OPTIONS})
 
 @app.get("/healthcare-demo",response_class=HTMLResponse)
-def healthcare_demo_page(request:Request):
+def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse("healthcare_dashboard.html",{"request":request})
 
 
@@ -62,7 +62,7 @@ def _healthcare_demo_payload():
         metrics=run_healthcare_demo(source,output,horizon=14)
         forecast=pd.read_csv(output/"forecast.csv")
     history=frame.tail(42).copy()
-    history["utilization_percent"]=(history["chair_hours_used"]/history["available_chair_hours"].replace(0,pd.NA)*100).fillna(0).round(1)
+    history["utilization_percent"]=(history["chair_hours_used"]/history["available_chair_hours"].replace(0,float("nan"))*100).fillna(0).round(1)
     recent_capacity=float(frame.tail(28)["available_chair_hours"].median())
     forecast["capacity_reference_hours"]=round(recent_capacity,1)
     forecast["utilization_percent"]=(forecast["chair_hours_used"]/recent_capacity*100).round(1)
