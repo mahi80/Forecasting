@@ -73,9 +73,13 @@ python demos/healthcare/generate_synthetic_data.py --output data/healthcare_demo
 python demos/healthcare/run_demo.py --input data/healthcare_demo.csv --output-dir artifacts/healthcare_demo
 ```
 
-Run the FastAPI application and open `/healthcare-demo` for the interactive command centre. See [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
+Run the FastAPI application and open `/healthcare-demo` for the interactive command centre and `/healthcare-simulator` for the what-if capacity lab. The simulator adds P50/P80/P95 scenario modelling, Google OR-Tools CP-SAT capacity optimisation (installed from `requirements.txt` and the trimmed Render requirements), and RAG-ranked bottleneck intelligence grounded in the aggregate chair-hour model. See [Capacity simulator guide](docs/INFUSIONIQ_CAPACITY_SIMULATOR.md), [Healthcare demo guide](demos/healthcare/README.md) and [technical architecture / pilot brief](docs/HEALTHCARE_CAPACITY_INTELLIGENCE.md).
 
 **Scope:** synthetic operational data only. This is a technical showcase, not a clinically validated product, patient-level no-show model or production healthcare deployment. Customer evaluation requires approved aggregate/de-identified data, rolling-origin validation, security and governance review.
+
+### Forecasting adapters
+
+The workbench offers every adapter whose optional packages are installed in the deployment, including Gradient Boosting, SARIMAX, Prophet, Chronos-2, TimesFM 3, Moirai 2.0, MOMENT and a Temporal Fusion Transformer (TFT) adapter. The TFT adapter uses `pytorch-forecasting` plus Lightning/PyTorch, is listed in `requirements-enterprise.txt`, and is intentionally omitted from the trimmed Render runtime (`requirements-render.txt`).
 
 
 ## Landing page and free Render showcase
@@ -84,6 +88,7 @@ Run the FastAPI application and open `/healthcare-demo` for the interactive comm
 
 - **Forecasting Workbench** — `/workbench` (one-click live sample forecast or CSV upload, diagnostics, h-step rolling-origin backtests, resumable approvals, forecast chart and CSV export; only model adapters whose packages are installed in the deployment are offered)
 - **Healthcare Command Centre** — `/healthcare-demo` (eye-friendly light-grey command centre with RAG status colours: 7/14-day demand forecast and 80% intervals, chair-capacity outlook, operational risk panel, model comparison and methodology disclosure; clickable charts/KPIs/risk rows drill down to the raw synthetic rows with search, pagination and CSV export; connector architecture section with FHIR R4 and HL7 v2 sandbox mappers, six integration protocols, five priority pilot systems and a source-system integration matrix)
+- **Capacity Simulator** — `/healthcare-simulator` (light RAG what-if lab with live P50/P80/P95 chair-hour scenarios, baseline comparison, OR-Tools CP-SAT capacity plan, bottleneck intelligence and explicit model limitations; also linked from the command centre sidebar)
 
 The hero walkthrough video is the externally hosted narrated film (linked from PR #8, not stored as a Git binary). Override it with the `LANDING_VIDEO` environment variable (any direct MP4/WebM URL), or drop a video into `docs/assets/` (a file containing `landing` in its name is preferred).
 

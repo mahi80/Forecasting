@@ -6,6 +6,8 @@ sqlalchemy>=2.0
 plotly>=5.24
 shap>=0.46
 chronos-forecasting>=2.3
+# TFT adapter (pulls PyTorch/Lightning; optional in the trimmed Render runtime).
+pytorch-forecasting>=1.0
 # Install Salesforce uni2ts from its official repository for Moirai.
 # Install TimesFM 3 according to Google's official backend-specific instructions.
 # Self-hosted TimesFM 3 checkpoint weights are non-commercial; see docs/ENTERPRISE_UPGRADE.md.

@@ -1,5 +1,5 @@
 # Trimmed runtime for free single-service showcase hosting (Render/Railway/Fly).
-# Excludes GPU/foundation-model packages (torch, catboost, xgboost, lightgbm, prophet, shap, chronos).
+# Excludes GPU/foundation-model packages (torch, pytorch-forecasting, catboost, xgboost, lightgbm, prophet, shap, chronos).
 fastapi>=0.115
 uvicorn[standard]>=0.30
 jinja2>=3.1
@@ -17,3 +17,4 @@ sqlalchemy>=2.0
 celery[redis]>=5.4
 PyJWT[crypto]>=2.9
 prometheus-client>=0.21
+ortools>=9.11

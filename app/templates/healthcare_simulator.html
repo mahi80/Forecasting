@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#eef1f4">
+  <title>Infusion Intelligence · Capacity Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="/static/healthcare.css" rel="stylesheet">
+  <link href="/static/healthcare_simulator.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body class="hc-body">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="/healthcare-demo" aria-label="Infusion Intelligence home">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5v30M5 20h30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"/></svg></span>
+        <span><b>infusion<span>IQ</span></b><small>CAPACITY INTELLIGENCE</small></span>
+      </a>
+      <div class="workspace-label">WORKSPACE</div>
+      <a class="nav-item" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre</a>
+      <a class="nav-item active" href="/healthcare-simulator"><span class="nav-icon">⌘</span> Capacity simulator <span class="nav-dot"></span></a>
+      <a class="nav-item" href="/healthcare-demo#forecast"><span class="nav-icon">⌁</span> Demand forecast</a>
+      <a class="nav-item" href="/healthcare-demo#capacity"><span class="nav-icon">▥</span> Capacity planning</a>
+      <a class="nav-item" href="/healthcare-demo#signals"><span class="nav-icon">◈</span> Operational risk</a>
+      <a class="nav-item" href="/healthcare-demo#model"><span class="nav-icon">◎</span> Model evaluation</a>
+      <a class="nav-item" href="/healthcare-demo#connectors"><span class="nav-icon">⇄</span> Integration fabric</a>
+      <div class="sidebar-bottom">
+        <div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div>
+        <a class="nav-item muted" href="/">← All demos</a>
+        <a class="nav-item muted" href="/workbench">← Forecasting workbench</a>
+      </div>
+    </aside>
+
+    <main class="main-content sim-main" id="top">
+      <header class="topbar">
+        <div class="crumbs"><span>OPERATIONS</span><i>/</i><b>Capacity simulator</b></div>
+        <div class="top-actions"><span class="live-pill"><i></i> DEMO ENVIRONMENT</span><span class="avatar">IQ</span></div>
+      </header>
+
+      <section class="page-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> DECISION INTELLIGENCE · WHAT-IF LAB</div>
+          <h1>Model the <em>next move.</em></h1>
+          <p>Stress-test chairs, operating hours and demand assumptions, then let OR-Tools place a target-aligned capacity plan and surface the binding bottleneck.</p>
+        </div>
+        <div class="heading-meta"><span class="calendar-icon">▦</span><div><small>SYNTHETIC DATA THROUGH</small><b id="as-of">Loading…</b></div><span class="synthetic-tag">SYNTHETIC DATA</span></div>
+      </section>
+
+      <section class="insight-banner" id="sim-banner">
+        <div class="insight-orb"><span id="sim-orb">✳</span></div>
+        <div class="insight-copy">
+          <span class="insight-kicker">CAPACITY INTELLIGENCE BRIEF</span>
+          <h2 id="sim-insight-title">Preparing your scenario…</h2>
+          <p id="sim-insight-copy">Loading the synthetic forecast and residual quantiles.</p>
+        </div>
+        <div class="insight-side">
+          <small>SCENARIO RAG</small>
+          <b id="sim-rag-label" class="rag-text">—</b>
+          <span class="insight-arrow" id="sim-outlook">14 days</span>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Scenario headline metrics">
+        <article class="kpi-card">
+          <div class="kpi-top"><span>AVERAGE P50 UTILISATION</span><span class="kpi-icon teal">↗</span></div>
+          <div class="kpi-value" id="avg-util">—<small>%</small></div>
+          <div class="kpi-foot"><span class="trend-neutral" id="avg-util-note">EXPECTED DEMAND</span><span>Against available chair-hours</span></div>
+          <div class="kpi-subtle">P50 demand translated into chair-hours</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>P80 CAPACITY GAP</span><span class="kpi-icon amber">⌁</span></div>
+          <div class="kpi-value compact" id="gap-p80">—</div>
+          <div class="kpi-foot"><span class="trend-warn" id="gap-p80-status">—</span><span>Chair-hours above capacity</span></div>
+          <div class="kpi-subtle" id="gap-p80-days">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>P95 PRESSURE DAYS</span><span class="kpi-icon violet">◉</span></div>
+          <div class="kpi-value" id="pressure-days">—<small>days</small></div>
+          <div class="kpi-foot"><span class="trend-neutral">ABOVE 90% UTILISATION</span><span>High-demand tail</span></div>
+          <div class="kpi-subtle" id="pressure-note">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span>OR-TOOLS PLAN</span><span class="kpi-icon blue">◎</span></div>
+          <div class="kpi-value compact" id="kpi-plan">—</div>
+          <div class="kpi-foot"><span class="trend-neutral" id="kpi-plan-note">P80 TARGET</span><span>Targeted capacity plan</span></div>
+          <div class="kpi-subtle" id="kpi-plan-sub">Awaiting optimiser…</div>
+        </article>
+      </section>
+
+      <div class="sim-layout">
+        <section class="panel controls-panel" aria-label="Scenario controls">
+          <div class="panel-heading">
+            <div><span class="section-kicker">01 / SCENARIO INPUTS</span><h3>Change the operating plan</h3><p>Start from the synthetic facility baseline. Results recalculate live.</p></div>
+            <button id="reset-btn" class="ghost-btn" type="button">↺ Reset</button>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><label for="chairs">Available infusion chairs</label><output id="chairs-out">—</output></div>
+            <input id="chairs" type="range" min="4" max="24" step="1" value="10">
+            <div class="range-hints"><span>4 chairs</span><span>24 chairs</span></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><label for="hours">Additional operating hours / day</label><output id="hours-out">0 h</output></div>
+            <input id="hours" type="range" min="0" max="4" step="0.5" value="0">
+            <div class="range-hints"><span>No extension</span><span>+4 hours</span></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><label for="uplift">Demand change</label><output id="uplift-out">0%</output></div>
+            <input id="uplift" type="range" min="-20" max="40" step="5" value="0">
+            <div class="range-hints"><span>−20%</span><span>+40%</span></div>
+          </div>
+          <div class="control-group">
+            <div class="control-label"><label for="duration">Average chair occupancy duration</label><output id="duration-out">— h</output></div>
+            <input id="duration" type="range" min="1.5" max="4" step="0.01" value="2.7">
+            <div class="range-hints"><span>1.5 h</span><span>4 h</span></div>
+          </div>
+          <button id="optimize-btn" class="primary-btn" type="button"><span>⚙</span> Run OR-Tools optimiser</button>
+          <div class="optimizer-note"><span>ⓘ</span><p>The optimiser keeps your demand uplift and occupancy duration, then chooses staffed chairs and day-specific extra opening hours from the baseline chair count to cover P80 demand at least cost. It does not change the chair or extra-hour sliders above.</p></div>
+          <div class="control-note"><span>ⓘ</span><p>Assumptions are illustrative. The prototype does not include patient-level scheduling, chair compatibility, staff-skill rules, pharmacy readiness or clinical workflow constraints.</p></div>
+        </section>
+
+        <section class="sim-results">
+          <article class="panel forecast-panel">
+            <div class="panel-heading">
+              <div><span class="section-kicker">02 / UNCERTAINTY-AWARE FORECAST</span><h3>Demand against available chair-hours</h3><p>P50 / P80 / P95 demand translated into chair-hour requirements for the next 14 days.</p></div>
+              <span class="panel-chip">NEXT 14 DAYS</span>
+            </div>
+            <div class="quantile-legend">
+              <span><i class="qdot p50"></i>P50 expected</span>
+              <span><i class="qdot p80"></i>P80 elevated</span>
+              <span><i class="qdot p95"></i>P95 high-demand</span>
+              <span><i class="qdot cap"></i>Available capacity</span>
+            </div>
+            <div class="sim-chart-wrap"><canvas id="scenario-chart" aria-label="Quantile chair-hour forecast compared with available capacity"></canvas></div>
+            <div class="chart-foot"><span><i class="foot-dot"></i> Quantiles use empirical residual offsets from synthetic history</span><span>Illustrative synthetic data · not validated</span></div>
+          </article>
+
+          <article class="panel compare-panel">
+            <div class="panel-heading">
+              <div><span class="section-kicker">03 / DECISION COMPARISON</span><h3>Baseline vs your scenario</h3><p>Understand the impact of the assumptions you changed.</p></div>
+              <span class="panel-chip">LIVE RECALCULATION</span>
+            </div>
+            <div class="table-scroll">
+              <table class="scenario-table">
+                <thead><tr><th>METRIC</th><th>BASELINE</th><th>YOUR SCENARIO</th><th>CHANGE</th></tr></thead>
+                <tbody id="comparison-body"><tr><td colspan="4">Loading forecast…</td></tr></tbody>
+              </table>
+            </div>
+            <div id="scenario-insight" class="scenario-insight"><span>✳</span><p>Loading scenario explanation…</p></div>
+          </article>
+        </section>
+      </div>
+
+      <section class="panel optimizer-panel" id="optimizer">
+        <div class="panel-heading">
+          <div><span class="section-kicker">04 / OR-TOOLS CAPACITY OPTIMISATION</span><h3>Recommended capacity plan</h3><p>Google OR-Tools CP-SAT picks staffed chairs and targeted extra opening hours to cover P80 demand while balancing illustrative planning costs.</p></div>
+          <div class="panel-actions"><span class="panel-chip" id="opt-solver-chip">CP-SAT</span><button class="inspect-btn" id="opt-refresh-btn" type="button">Re-run ⚙</button></div>
+        </div>
+        <div id="opt-unavailable" class="optimizer-unavailable" hidden></div>
+        <div id="opt-content">
+          <div class="opt-metrics" aria-label="Optimizer plan metrics">
+            <div class="opt-metric"><small>RECOMMENDED CHAIRS</small><b id="opt-chairs">—</b><span id="opt-chairs-note">—</span></div>
+            <div class="opt-metric"><small>TOTAL EXTRA HOURS</small><b id="opt-extra">—</b><span id="opt-extra-note">—</span></div>
+            <div class="opt-metric"><small>RESIDUAL P80 GAP</small><b id="opt-residual">—</b><span>After plan</span></div>
+            <div class="opt-metric"><small>P80 COVERAGE</small><b id="opt-coverage">—</b><span>Share of P80 demand covered</span></div>
+            <div class="opt-metric"><small>OBJECTIVE COST</small><b id="opt-cost">—</b><span>Illustrative cost units</span></div>
+          </div>
+          <div class="opt-plan-layout">
+            <div class="opt-subpanel">
+              <h4>Extra opening hours by day</h4>
+              <div id="opt-extra-days" class="opt-extra-days"><div class="loading-row">Solving…
+              </div></div>
+              <div class="opt-baseline" id="opt-baseline">—</div>
+              <p class="opt-cost-note" id="opt-cost-note">Costs are illustrative planning units only; not prices, tariffs or real staffing costs.</p>
+            </div>
+            <div class="opt-table-subpanel">
+              <h4>Optimised daily schedule</h4>
+              <div class="table-scroll opt-table-scroll">
+                <table class="opt-table">
+                  <thead><tr><th>DAY</th><th>EXTRA HOURS</th><th>AVAILABLE H</th><th>P80 H</th><th>P80 UTIL</th><th>P95 UTIL</th><th>RESIDUAL GAP</th><th>STATUS</th></tr></thead>
+                  <tbody id="opt-schedule-body"><tr><td colspan="8">Solving with OR-Tools CP-SAT…</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="opt-foot" id="opt-foot">—</div>
+        </div>
+      </section>
+
+      <section class="panel bottleneck-panel" id="bottleneck">
+        <div class="panel-heading">
+          <div><span class="section-kicker">05 / BOTTLENECK INTELLIGENCE</span><h3>What is actually constraining the plan?</h3><p>RAG-rated diagnosis of the binding constraint, sensitivity levers and the data gaps that limit this aggregate model.</p></div>
+          <span class="panel-chip chip-attention" id="bottleneck-status-chip">ANALYSING</span>
+        </div>
+        <div class="rag-key" aria-label="RAG status key">
+          <span><i class="rag-dot good"></i> All good</span>
+          <span><i class="rag-dot attention"></i> Attention</span>
+          <span><i class="rag-dot watch"></i> Action watch</span>
+          <small>Green = within reference · Amber = high utilization or setup needed · Red = exceeds planned capacity or requires approval</small>
+        </div>
+        <div class="bottleneck-summary" id="bottleneck-summary">
+          <div>
+            <span class="section-kicker">PRIMARY BOTTLENECK</span>
+            <h4 id="bottleneck-headline">Calculating…</h4>
+            <p id="bottleneck-copy">Analysing the scenario against the synthetic forecast.</p>
+          </div>
+          <div class="bottleneck-primary" id="primary-bottleneck"><div class="loading-row">Loading diagnosis…</div></div>
+        </div>
+        <div class="constraints-grid" id="constraints-grid"><div class="loading-row">Loading constraint diagnosis…</div></div>
+        <div class="intel-grid">
+          <div class="intel-block">
+            <h4>Sensitivity levers</h4>
+            <p class="intel-sub">Modelled effect of one-step changes from your scenario.</p>
+            <div id="sensitivity-list" class="sensitivity-list"><div class="loading-row">Calculating sensitivities…</div></div>
+          </div>
+          <div class="intel-block">
+            <h4>Peak pressure days</h4>
+            <p class="intel-sub">Days ranked by P95 chair-hour utilisation.</p>
+            <div id="peak-days-list" class="peak-days-list"><div class="loading-row">Ranking peak days…</div></div>
+          </div>
+        </div>
+        <div class="data-gaps-head"><h4>Data gaps &amp; unmodelled constraints</h4><span class="panel-chip chip-attention">VALIDATE BEFORE OPERATIONAL USE</span></div>
+        <div class="data-gaps-grid" id="data-gaps-grid"><div class="loading-row">Loading data gaps…</div></div>
+        <div class="signals-disclaimer">Synthetic demonstration data only. Bottleneck labels are planning prompts from an aggregate chair-hour model, not automated staffing, rescheduling or patient-care recommendations.</div>
+      </section>
+
+      <section class="panel actions-panel">
+        <div class="panel-heading">
+          <div><span class="section-kicker">06 / RULE-BASED LEVERS</span><h3>Where could capacity improve?</h3><p>Simple one-step comparisons from your current scenario. The OR-Tools plan above handles combined and day-specific choices.</p></div>
+          <span class="panel-chip">RULE-BASED COMPARISON</span>
+        </div>
+        <div id="options-grid" class="options-grid"><div class="loading-row">Calculating options…</div></div>
+        <div class="signals-disclaimer">These are mathematical scenario comparisons, not a staffing directive or an automated patient rescheduling recommendation.</div>
+      </section>
+
+      <footer class="dashboard-footer">
+        <div class="footer-brand">infusion<span>IQ</span> <i>·</i> CAPACITY INTELLIGENCE</div>
+        <div>DEMONSTRATION EXPERIENCE <span>•</span> SYNTHETIC DATA ONLY</div>
+        <a href="https://github.com/mahi80/Forecasting" target="_blank" rel="noreferrer">VIEW TECHNICAL REPOSITORY ↗</a>
+      </footer>
+    </main>
+  </div>
+
+  <script src="/static/healthcare_simulator.js"></script>
+  {% include "_maya.html" %}
+</body>
+</html>

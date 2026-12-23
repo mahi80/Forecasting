@@ -20,23 +20,27 @@ import tempfile
 from demos.healthcare.generate_synthetic_data import generate as generate_healthcare_data
 from demos.healthcare.run_demo import run as run_healthcare_demo
 from demos.healthcare.connectors import get_connector_catalog
+from .healthcare_simulator import router as healthcare_simulator_router
 
 BASE=Path(__file__).resolve().parent.parent
 UPLOAD=BASE/"data"/"uploads"; UPLOAD.mkdir(parents=True,exist_ok=True)
 templates=Jinja2Templates(directory=str(BASE/"app"/"templates"))
 app=FastAPI(title="Multivariate Forecasting Workbench",version="2.0.0")
 app.mount("/static",StaticFiles(directory=str(BASE/"app"/"static")),name="static")
+app.include_router(healthcare_simulator_router)
 MEDIA=BASE/"docs"/"assets"
 if MEDIA.is_dir():
     app.mount("/media",StaticFiles(directory=str(MEDIA)),name="media")
 
 MODEL_DEPS={"histgb":"sklearn","catboost":"catboost","xgboost":"xgboost","lightgbm":"lightgbm",
-            "sarimax":"statsmodels","prophet":"prophet","moment":"momentfm","chronos2":"chronos",
-            "timesfm3":"timesfm3","moirai2":"uni2ts"}
+            "sarimax":"statsmodels","prophet":"prophet","moment":"momentfm","tft":"pytorch_forecasting",
+            "chronos2":"chronos","timesfm3":"timesfm3","moirai2":"uni2ts"}
 
 def _model_available(m):
     if m["id"] in {"mamba","transformer"}:
         return False
+    if m["id"]=="tft":
+        return all(importlib.util.find_spec(dep) is not None for dep in ("pytorch_forecasting","lightning","torch"))
     dep=MODEL_DEPS.get(m["id"])
     return bool(dep and importlib.util.find_spec(dep) is not None)
 
@@ -47,6 +51,7 @@ MODEL_OPTIONS=[
  {"id":"lightgbm","label":"LightGBM","kind":"Gradient boosting"},
  {"id":"sarimax","label":"SARIMAX","kind":"Statistical multivariate model"},
  {"id":"prophet","label":"Prophet","kind":"Additive forecasting model"},
+ {"id":"tft","label":"Temporal Fusion Transformer","kind":"Deep learning · native quantiles"},
  {"id":"moment","label":"MOMENT","kind":"Foundation model · univariate"},
  {"id":"mamba","label":"Mamba (custom checkpoint)","kind":"Foundation model plugin"},
  {"id":"transformer","label":"Transformer (custom checkpoint)","kind":"Foundation model plugin"},
@@ -125,6 +130,10 @@ def home(request:Request,user=Depends(require_roles("viewer","operator","reviewe
 @app.get("/healthcare-demo",response_class=HTMLResponse)
 def healthcare_demo_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
     return templates.TemplateResponse(request,"healthcare_dashboard.html")
+
+@app.get("/healthcare-simulator",response_class=HTMLResponse)
+def healthcare_simulator_page(request:Request,user=Depends(require_roles("viewer","operator","reviewer"))):
+    return templates.TemplateResponse(request,"healthcare_simulator.html")
 
 
 @lru_cache(maxsize=1)

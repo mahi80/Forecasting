@@ -17,6 +17,7 @@ All adapters (tree models, SARIMAX, Prophet and the foundation models) are evalu
 - Chronos-2: long-format `predict_df` input; historical and future covariates are included.
 - TimesFM 3: evaluator adapter; self-hosted 3.0 weights are non-commercial only. An explicit acknowledgement flag is required for local non-commercial evaluation; commercial use must go through an authorized Google Cloud service and applicable terms.
 - Moirai 2.0: univariate quantile adapter; X variables are not passed to it.
+- Temporal Fusion Transformer (TFT): optional `pytorch-forecasting` / Lightning / PyTorch adapter; not installed by the trimmed Render requirements. Uses uploaded or carried-forward X columns plus calendar features as known-future reals, returns native 10th/50th/90th quantile heads, and is calibrated on the shared rolling-origin protocol. Tune with `TFT_ACCELERATOR`, `TFT_MAX_EPOCHS` (15), `TFT_MAX_ENCODER_LENGTH` (60), `TFT_BATCH_SIZE` (64), `TFT_LEARNING_RATE` (0.03), `TFT_HIDDEN_SIZE` (16), `TFT_ATTENTION_HEADS` (2), `TFT_HIDDEN_CONTINUOUS_SIZE` (8) and optional `TFT_LIMIT_TRAIN_BATCHES` (0).
 
 ## Charts, SHAP and history
 

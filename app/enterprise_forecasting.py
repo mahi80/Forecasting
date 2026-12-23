@@ -366,6 +366,142 @@ def _moirai2(frame,target,horizon):
             "interval_method":"Moirai-2 native quantile forecast",
             "covariate_assumption":"Moirai 2.0 adapter is univariate; X variables are not injected. Use Chronos-2 or TimesFM-3 when covariate conditioning is required."}
 
+def _tft(frame,target,xcols,horizon,future_covariates=None):
+    """Temporal Fusion Transformer adapter (optional pytorch-forecasting dependency).
+
+    Known-future covariates are the uploaded X columns (or the last observed X
+    carried forward), plus calendar features. Native 0.1/0.5/0.9 quantile heads
+    are returned; run_benchmarks additionally calibrates them on rolling-origin
+    residuals for consistency with the other adapters.
+    """
+    try:
+        import lightning.pytorch as pl
+        import torch
+        from pytorch_forecasting import QuantileLoss,TemporalFusionTransformer,TimeSeriesDataSet
+    except ImportError as exc:
+        raise RuntimeError("TFT requires the optional pytorch-forecasting package and Lightning. Install requirements-enterprise.txt or pip install pytorch-forecasting.") from exc
+
+    h=int(horizon)
+    if h<1: raise ValueError("TFT horizon must be at least one step.")
+    xcols=list(xcols or [])
+    data=frame[[target]+xcols].astype(float).copy()
+    data=data.reset_index()
+    data=data.rename(columns={data.columns[0]:"timestamp"})
+    data["timestamp"]=pd.to_datetime(data["timestamp"],errors="coerce")
+    data=data.dropna(subset=["timestamp"]).sort_values("timestamp").reset_index(drop=True)
+    if len(data)<max(40,2*h+8):
+        raise ValueError(f"TFT requires at least {max(40,2*h+8)} observations for horizon {h}; got {len(data)}.")
+    data["series_id"]="series_1"
+    data["time_idx"]=np.arange(len(data),dtype=int)
+    data["day_of_week"]=data["timestamp"].dt.dayofweek.astype(float)
+    data["day_of_year"]=data["timestamp"].dt.dayofyear.astype(float)
+    known=["time_idx","day_of_week","day_of_year"]+xcols
+
+    validation_rows=h if len(data)-h>=h+16 else 0
+    train_df=data.iloc[:-validation_rows] if validation_rows else data
+    encoder_length=min(int(os.getenv("TFT_MAX_ENCODER_LENGTH","60")),len(train_df)-h-1)
+    if encoder_length<4:
+        raise ValueError("TFT needs more historical rows for the requested horizon.")
+    training=TimeSeriesDataSet(
+        train_df,
+        time_idx="time_idx",
+        target=target,
+        group_ids=["series_id"],
+        static_categoricals=["series_id"],
+        max_encoder_length=encoder_length,
+        max_prediction_length=h,
+        time_varying_known_reals=known,
+        time_varying_unknown_reals=[target],
+        allow_missing_timesteps=False,
+    )
+    batch_size=int(os.getenv("TFT_BATCH_SIZE","64"))
+    train_dataloader=training.to_dataloader(train=True,batch_size=batch_size,num_workers=0)
+    val_dataloader=None
+    if validation_rows:
+        try:
+            validation=TimeSeriesDataSet.from_dataset(
+                training,data,min_prediction_idx=int(train_df["time_idx"].max())+1,stop_randomization=True)
+            if len(validation)>0:
+                val_dataloader=validation.to_dataloader(train=False,batch_size=batch_size,num_workers=0)
+        except Exception:
+            val_dataloader=None
+
+    accelerator=os.getenv("TFT_ACCELERATOR") or ("gpu" if torch.cuda.is_available() else "cpu")
+    trainer_kwargs={"max_epochs":int(os.getenv("TFT_MAX_EPOCHS","15")),"accelerator":accelerator,
+                    "devices":1,"gradient_clip_val":0.1,"enable_checkpointing":False,
+                    "logger":False,"enable_progress_bar":False,"enable_model_summary":False}
+    limit_batches=int(os.getenv("TFT_LIMIT_TRAIN_BATCHES","0"))
+    if limit_batches>0: trainer_kwargs["limit_train_batches"]=limit_batches
+    trainer=pl.Trainer(**trainer_kwargs)
+    model=TemporalFusionTransformer.from_dataset(
+        training,
+        learning_rate=float(os.getenv("TFT_LEARNING_RATE","0.03")),
+        hidden_size=int(os.getenv("TFT_HIDDEN_SIZE","16")),
+        attention_head_size=int(os.getenv("TFT_ATTENTION_HEADS","2")),
+        dropout=0.1,
+        hidden_continuous_size=int(os.getenv("TFT_HIDDEN_CONTINUOUS_SIZE","8")),
+        loss=QuantileLoss(quantiles=QUANTILES),
+        log_interval=10,
+        reduce_on_plateau_patience=4,
+    )
+    trainer.fit(model,train_dataloaders=train_dataloader,val_dataloaders=val_dataloader)
+
+    last_ts=data["timestamp"].iloc[-1]
+    inferred=pd.infer_freq(data["timestamp"])
+    if inferred:
+        future_dates=pd.date_range(last_ts,periods=h+1,freq=inferred)[1:]
+    else:
+        step=data["timestamp"].diff().dropna().median()
+        if pd.isna(step) or step<=pd.Timedelta(0): step=pd.Timedelta(days=1)
+        future_dates=pd.date_range(last_ts+step,periods=h,freq=step)
+    last_row=data.iloc[-1]
+    base_idx=int(last_row["time_idx"])
+    future_rows=[]
+    for step_idx in range(h):
+        ts=future_dates[step_idx]
+        row={"timestamp":ts,target:0.0,"series_id":"series_1","time_idx":base_idx+1+step_idx,
+             "day_of_week":float(ts.dayofweek),"day_of_year":float(ts.dayofyear)}
+        for col in xcols:
+            if future_covariates is not None and col in future_covariates.columns and step_idx<len(future_covariates):
+                row[col]=float(future_covariates[col].iloc[step_idx])
+            else:
+                row[col]=float(last_row[col])
+        future_rows.append(row)
+    predict_df=pd.concat([data,pd.DataFrame(future_rows)],ignore_index=True)
+    prediction_dataset=TimeSeriesDataSet.from_dataset(
+        training,predict_df,predict=True,stop_randomization=True)
+    prediction_loader=prediction_dataset.to_dataloader(train=False,batch_size=batch_size,num_workers=0)
+    raw=model.predict(prediction_loader,mode="raw",return_x=True,
+                      trainer_kwargs={"accelerator":accelerator,"logger":False,"enable_progress_bar":False})
+    output=getattr(raw,"output",raw)
+    if isinstance(output,dict):
+        prediction=output.get("prediction")
+    elif isinstance(output,(tuple,list)):
+        prediction=output[0]
+    else:
+        prediction=getattr(raw,"prediction",output)
+    arr=prediction.detach().cpu().numpy() if hasattr(prediction,"detach") else np.asarray(prediction)
+    if arr.ndim==3: arr=arr[0]
+    levels=getattr(model,"quantiles",None)
+    if levels is None:
+        levels=getattr(getattr(model,"loss",None),"quantiles",None)
+    if hasattr(levels,"detach"): levels=levels.detach().cpu().numpy()
+    levels=np.asarray(levels,dtype=float).ravel() if levels is not None else np.asarray(QUANTILES,dtype=float)
+    if arr.ndim==2:
+        if arr.shape==(h,len(levels)): matrix=arr
+        elif arr.shape==(len(levels),h): matrix=arr.T
+        else: raise ValueError(f"Unexpected TFT prediction shape {arr.shape} for {len(levels)} quantiles.")
+    elif arr.ndim==1 and len(levels)==1:
+        matrix=arr.reshape(-1,1)
+    else:
+        raise ValueError(f"Unexpected TFT prediction shape {arr.shape}.")
+    def _col(q):
+        return matrix[:,int(np.argmin(np.abs(levels-q)))].astype(float)[:h].tolist()
+    median=_col(0.5); lower=_col(0.1); upper=_col(0.9)
+    return {"forecast":median,"lower":lower,"upper":upper,"median":median,
+            "interval_method":"Temporal Fusion Transformer native 10th/50th/90th quantile heads",
+            "covariate_assumption":"Uploaded future-known X values are used at each forecast step; otherwise the last observed X value is carried forward. time_idx, day_of_week and day_of_year are known-future real features."}
+
 def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapter=None):
     """Expanding-window rolling-origin h-step validation on the shared protocol.
 
@@ -376,7 +512,7 @@ def rolling_origin_backtest(frame,target,xcols,model_name,horizon,folds=3,adapte
     """
     if adapter is None:
         adapter={"chronos2":_chronos2,"timesfm3":_timesfm3,
-                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"moment":_moment,"mamba":lambda f,t,x,h,**kw:_custom_adapter("mamba",f,t,x,h,**kw),"transformer":lambda f,t,x,h,**kw:_custom_adapter("transformer",f,t,x,h,**kw),"sarimax":_sarimax,"prophet":_prophet}[model_name]
+                 "moirai2":lambda f,t,x,h,**kw:_moirai2(f,t,h),"moment":_moment,"tft":_tft,"mamba":lambda f,t,x,h,**kw:_custom_adapter("mamba",f,t,x,h,**kw),"transformer":lambda f,t,x,h,**kw:_custom_adapter("transformer",f,t,x,h,**kw),"sarimax":_sarimax,"prophet":_prophet}[model_name]
     n=len(frame)
     count=min(int(folds),max(1,(n-30)//max(1,horizon)))
     origins=[n-horizon*(count-i) for i in range(count)]
@@ -461,6 +597,14 @@ def run_benchmarks(path,target,xcols,models,horizon,freq="D",progress_callback=N
                 result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
                 result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
                 result["interval_method"]="Native quantiles calibrated using expanding-window rolling-origin residuals"
+            elif name=="tft":
+                result=_tft(frame,target,xcols,horizon,future_covariates)
+                result.update({"mae":None,"rmse":None,"mape":None})
+                result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3,adapter=_tft)
+                result.update({k:result["rolling_origin"][k] for k in ("mae","rmse","mape")})
+                result["lower"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q10"]).tolist()
+                result["upper"]=(np.asarray(result["forecast"])+result["rolling_origin"]["residual_q90"]).tolist()
+                result["interval_method"]="TFT native 10th/50th/90th quantile heads calibrated using expanding-window rolling-origin residuals"
             elif name=="moment":
                 result=_moment(frame,target,xcols,horizon,future_covariates)
                 result["rolling_origin"]=rolling_origin_backtest(frame,target,xcols,name,horizon,folds=3)
