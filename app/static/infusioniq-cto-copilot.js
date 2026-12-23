@@ -55,6 +55,7 @@
       $("copilot-peak-date").textContent = risk.peak_date;
       $("copilot-peak-wait").textContent = fmt(risk.peak_p90_wait_minutes)+" min";
       $("copilot-explanation").textContent = risk.explanation;
+      $("copilot-actions-list").innerHTML = risk.actions_to_test.map(item=>"<li>"+item+"</li>").join("");
       $("copilot-bottlenecks").innerHTML = data.bottlenecks.map((item,index)=>
         '<div class="bottleneck-row"><span>'+(index+1)+'. '+item.stage+'</span><b>'+fmt(item.mean_queue_minutes)+' min</b><i style="--bar-width:'+Math.min(100,item.mean_queue_minutes/Math.max(1,data.bottlenecks[0].mean_queue_minutes)*100)+'%"></i></div>'
       ).join("");
@@ -65,6 +66,32 @@
         '<div class="policy-facts"><span>Simulated throughput</span><b>'+fmt(policy.mean_daily_throughput,0)+' visits/day</b></div>'+
         '<div class="policy-facts"><span>Feasible policies evaluated</span><b>'+data.optimisation.feasible_policy_count+'</b></div>';
       $("copilot-solver").textContent = data.optimisation.solver+" · "+data.optimisation.objective;
+      $("copilot-alternatives-list").innerHTML = data.optimisation.ranked_alternatives.map((item,index)=>
+        '<div class="alternative-row"><b>#'+(index+1)+'</b><span>+'+item.extra_chairs+' chairs · +'+item.extra_nurses+' nurses · +'+item.extra_pharmacy_stations+' pharmacy</span><strong>
+      $("copilot-wait-delta").textContent = (data.impact.mean_wait_minutes_delta>0?"+":"")+fmt(data.impact.mean_wait_minutes_delta)+" min";
+      $("copilot-throughput-delta").textContent = (data.impact.throughput_delta_per_day>0?"+":"")+fmt(data.impact.throughput_delta_per_day)+" visits/day";
+      $("copilot-net-impact").textContent = (data.financial.estimated_net_impact_per_day<0?"−":"$")+fmt(Math.abs(data.financial.estimated_net_impact_per_day),0);
+      $("copilot-payback").textContent = data.financial.estimated_payback_days===null?"Not achieved":fmt(data.financial.estimated_payback_days)+" days";
+      $("copilot-costs").innerHTML = '<b>Illustrative financial assumptions · USD</b><ul>'+
+        Object.entries(data.financial.assumptions).map(([key,value])=>'<li>'+key.replaceAll("_"," ")+': $'+fmt(value,0)+'</li>').join("")+'</ul><p>'+data.financial.note+'</p>';
+      $("copilot-validation").innerHTML = '<b>Model trust · '+data.model_trust.data_status+'</b><ul>'+
+        data.model_trust.validation_required.map(item=>'<li>'+item+'</li>').join("")+'</ul><p>Seed '+data.model_trust.seed+' · '+data.model_trust.replications+' replications · reproducible: '+data.model_trust.reproducible+'</p>';
+      setStatus("Analysis complete. Review the assumptions and ranked alternatives before treating any result as an operational proposal.");
+    } catch(error) {
+      setStatus("Analysis failed: "+error.message,true);
+    } finally {
+      busy=false;
+      $("run-copilot").disabled=false;
+      $("run-copilot").textContent="Analyse scenario ↗";
+    }
+  };
+  ["copilot-demand","copilot-budget","copilot-reps","copilot-absence"].forEach(id=>$(id).addEventListener("input",sync));
+  $("run-copilot").addEventListener("click",run);
+  $("apply-copilot-prompt").addEventListener("click",applyPrompt);
+  sync();
+})();
++fmt(item.incremental_cost_per_day,0)+'/day</strong><small>'+fmt(item.mean_wait_minutes)+' min wait</small></div>'
+      ).join("");
       $("copilot-wait-delta").textContent = (data.impact.mean_wait_minutes_delta>0?"+":"")+fmt(data.impact.mean_wait_minutes_delta)+" min";
       $("copilot-throughput-delta").textContent = (data.impact.throughput_delta_per_day>0?"+":"")+fmt(data.impact.throughput_delta_per_day)+" visits/day";
       $("copilot-net-impact").textContent = (data.financial.estimated_net_impact_per_day<0?"−":"$")+fmt(Math.abs(data.financial.estimated_net_impact_per_day),0);
