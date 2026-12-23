@@ -61,39 +61,29 @@
     <section class="lp-section" id="demos">
       <div class="lp-section-head">
         <div>
-          <span class="lp-kicker">CHOOSE A DEMO</span>
-          <h2>Two tabs, two live apps</h2>
-          <p>Switch tabs to run each demo full-frame, or open it in a new tab.</p>
+          <span class="lp-kicker">LAUNCH A DEMO</span>
+          <h2>Open a live app full screen</h2>
+          <p>Each demo opens on its own in a new window.</p>
         </div>
       </div>
 
-      <div class="lp-tabs" role="tablist" aria-label="Demos">
-        <button class="lp-tab active" id="tab-forecast" role="tab" aria-selected="true" aria-controls="panel-forecast" data-tab="forecast">
-          <span class="lp-tab-icon teal" aria-hidden="true">⌁</span>
-          <span><b>Forecasting Workbench</b><small>CSV upload · diagnostics · backtests · approvals · foundation models</small></span>
-        </button>
-        <button class="lp-tab" id="tab-healthcare" role="tab" aria-selected="false" aria-controls="panel-healthcare" data-tab="healthcare" tabindex="-1">
-          <span class="lp-tab-icon violet" aria-hidden="true">✦</span>
-          <span><b>Healthcare Command Centre</b><small>Infusion chair demand · capacity pressure · operational signals</small></span>
-        </button>
-      </div>
-
-      <div class="lp-panel active" id="panel-forecast" role="tabpanel" aria-labelledby="tab-forecast" data-src="/workbench">
-        <div class="lp-frame-bar">
-          <span class="lp-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <b>/workbench</b>
-          <a href="/workbench" target="_blank" rel="noreferrer">Open full screen ↗</a>
-        </div>
-        <iframe title="Forecasting Workbench" data-src="/workbench"></iframe>
-      </div>
-
-      <div class="lp-panel" id="panel-healthcare" role="tabpanel" aria-labelledby="tab-healthcare" data-src="/healthcare-demo" hidden>
-        <div class="lp-frame-bar">
-          <span class="lp-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <b>/healthcare-demo</b>
-          <a href="/healthcare-demo" target="_blank" rel="noreferrer">Open full screen ↗</a>
-        </div>
-        <iframe title="Healthcare Command Centre" data-src="/healthcare-demo"></iframe>
+      <div class="lp-launch-grid">
+        <a class="lp-launch-card teal" href="/workbench" target="_blank" rel="noopener">
+          <span class="lp-launch-icon" aria-hidden="true">⌁</span>
+          <span class="lp-launch-copy">
+            <b>Forecasting Workbench</b>
+            <small>CSV upload · diagnostics · backtests · approvals · foundation models</small>
+          </span>
+          <span class="lp-launch-cta">Open full screen <i aria-hidden="true">↗</i></span>
+        </a>
+        <a class="lp-launch-card violet" href="/healthcare-demo" target="_blank" rel="noopener">
+          <span class="lp-launch-icon" aria-hidden="true">✦</span>
+          <span class="lp-launch-copy">
+            <b>Healthcare Command Centre</b>
+            <small>Infusion chair demand · capacity pressure · operational signals</small>
+          </span>
+          <span class="lp-launch-cta">Open full screen <i aria-hidden="true">↗</i></span>
+        </a>
       </div>
 
       <p class="lp-disclaimer">Healthcare metrics are computed on generated synthetic data and are not evidence of real-world clinical performance or a production medical device.</p>
@@ -108,6 +98,5 @@
 
   {% include "_maya.html" %}
 
-  <script src="/static/landing.js"></script>
 </body>
 </html>

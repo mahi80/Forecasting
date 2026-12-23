@@ -80,7 +80,7 @@ Run the FastAPI application and open `/healthcare-demo` for the interactive comm
 
 ## Landing page and free Render showcase
 
-`/` serves a public dark-themed landing page with two tabs that embed the live apps side by side:
+`/` serves a dark-themed landing page with the walkthrough video beside the hero copy and launch cards that open each live demo full screen in a new window:
 
 - **Forecasting Workbench** — `/workbench` (CSV upload, diagnostics, h-step rolling-origin backtests and resumable approvals)
 - **Healthcare Command Centre** — `/healthcare-demo` (synthetic infusion capacity intelligence)

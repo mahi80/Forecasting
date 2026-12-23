@@ -17,15 +17,14 @@ def _client(monkeypatch, tmp_path=None):
     return TestClient(app)
 
 
-def test_landing_page_exposes_two_tabs_and_walkthrough_video(monkeypatch):
+def test_landing_page_exposes_demo_launch_links_and_walkthrough_video(monkeypatch):
     client=_client(monkeypatch)
     response=client.get("/")
     assert response.status_code==200
-    assert 'id="tab-forecast"' in response.text
-    assert 'id="tab-healthcare"' in response.text
-    assert 'data-src="/workbench"' in response.text
-    assert 'data-src="/healthcare-demo"' in response.text
+    assert 'href="/workbench" target="_blank"' in response.text
+    assert 'href="/healthcare-demo" target="_blank"' in response.text
     assert 'src="https://d2ol7oe51mr4n9.cloudfront.net/' in response.text
+    assert "<iframe" not in response.text
 
 
 def test_landing_video_can_be_overridden_by_env(monkeypatch):
