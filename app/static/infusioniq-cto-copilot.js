@@ -7,6 +7,7 @@
     $("copilot-demand-out").textContent = Number($("copilot-demand").value).toFixed(2)+"×";
     $("copilot-budget-out").textContent = "$"+Number($("copilot-budget").value).toLocaleString("en-US");
     $("copilot-reps-out").textContent = $("copilot-reps").value;
+    $("copilot-absence-out").textContent = $("copilot-absence").value;
   };
   const setStatus = (message,error=false) => {
     $("copilot-status").textContent = message;
@@ -21,7 +22,7 @@
     try {
       const params = new URLSearchParams({
         chairs:$("chairs").value,
-        nurses:$("flow-nurses").value,
+        nurses:Math.max(1,Number($("flow-nurses").value)-Number($("copilot-absence").value)),
         pharmacists:$("flow-pharmacy").value,
         demand_multiplier:$("copilot-demand").value,
         duration_multiplier:(Number($("duration").value)/Number(window.__infusionFlowBaseDuration || $("duration").value)).toFixed(3),
@@ -72,7 +73,7 @@
       $("run-copilot").textContent="Analyse scenario ↗";
     }
   };
-  ["copilot-demand","copilot-budget","copilot-reps"].forEach(id=>$(id).addEventListener("input",sync));
+  ["copilot-demand","copilot-budget","copilot-reps","copilot-absence"].forEach(id=>$(id).addEventListener("input",sync));
   $("run-copilot").addEventListener("click",run);
   sync();
 })();
