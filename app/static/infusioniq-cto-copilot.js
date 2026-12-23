@@ -38,6 +38,7 @@
         extra_operating_hours:$("hours").value,
         replications:$("copilot-reps").value,
         budget_per_day:$("copilot-budget").value,
+        one_time_setup_cost:$("cost-setup").value,
         chair_hour_cost:$("cost-chair").value,
         nurse_hour_cost:$("cost-nurse").value,
         pharmacy_station_hour_cost:$("cost-pharmacy").value,
