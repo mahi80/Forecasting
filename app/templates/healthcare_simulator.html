@@ -118,6 +118,7 @@
     </section>
     <section class="panel cto-copilot-panel" aria-labelledby="cto-copilot-title">
       <div class="panel-heading"><div><span class="section-kicker">09 / DECISION INTELLIGENCE</span><h3 id="cto-copilot-title">InfusionIQ operations copilot</h3><p>Turn a demand and capacity scenario into an explainable operational risk assessment and a resource-mix experiment.</p></div><span class="panel-chip">SYNTHETIC DECISION SUPPORT</span></div>
+      <div class="copilot-prompt-row"><label for="copilot-prompt">Describe a what-if scenario</label><div><input id="copilot-prompt" type="text" value="What if demand rises 20% and 2 nurses are unavailable?" placeholder="e.g. Demand +20%, two nurses unavailable"><button id="apply-copilot-prompt" class="ghost-btn" type="button">Apply scenario</button></div><small>Rule-based scenario parser for demand uplift and nurse absence; the simulation and optimiser calculate the outcomes.</small></div>
       <div class="copilot-inputs">
         <label class="flow-control"><span>Demand uplift</span><output id="copilot-demand-out">1.20×</output><input id="copilot-demand" type="range" min="0.7" max="1.8" step="0.05" value="1.2"></label>
         <label class="flow-control"><span>Daily resource budget · USD</span><output id="copilot-budget-out">$1,800</output><input id="copilot-budget" type="range" min="300" max="4000" step="100" value="1800"></label>
