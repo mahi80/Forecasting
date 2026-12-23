@@ -27,3 +27,9 @@
 .copilot-assumptions b{color:#d2e0ee}.copilot-assumptions ul{padding-left:17px}.copilot-assumptions li{margin:4px 0}.copilot-assumptions p{color:#8095aa}
 @media(max-width:850px){.copilot-results{grid-template-columns:repeat(2,minmax(0,1fr))}.copilot-grid{grid-template-columns:1fr}}
 @media(max-width:600px){.copilot-inputs{grid-template-columns:1fr}.copilot-actions{align-items:stretch;flex-direction:column}.copilot-actions button{width:100%}.copilot-risk-card{grid-template-columns:1fr 1fr}.copilot-risk-card>div:first-child{grid-column:1/-1}.copilot-assumptions{grid-template-columns:1fr}}
+
+.copilot-cost-inputs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0 15px}
+.copilot-cost-inputs label{display:flex;flex-direction:column;gap:6px;font-size:8px;color:#91a8bc}
+.copilot-cost-inputs input{width:100%;min-width:0;padding:8px;border:1px solid var(--sim-line);border-radius:6px;background:rgba(7,17,29,.7);color:#e1edf8;font:10px 'DM Mono',monospace}
+@media(max-width:850px){.copilot-cost-inputs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.copilot-cost-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}}
