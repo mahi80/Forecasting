@@ -132,7 +132,8 @@ def healthcare_decision_intelligence(
         cost_overrides={
             "chair_hour": chair_hour_cost, "nurse_hour": nurse_hour_cost,
             "pharmacy_station_hour": pharmacy_station_hour_cost,
-            "overtime_hour": overtime_hour_cost,\n            "contribution_per_completed_visit": contribution_per_visit,
+            "overtime_hour": overtime_hour_cost,
+            "contribution_per_completed_visit": contribution_per_visit,
         },\n    )
 
 
