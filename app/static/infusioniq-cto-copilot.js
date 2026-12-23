@@ -83,6 +83,7 @@
     }
   };
   ["copilot-demand","copilot-budget","copilot-reps","copilot-absence"].forEach(id=>$(id).addEventListener("input",sync));
-  $("run-copilot").addEventListener("click",run);\n  $("apply-copilot-prompt").addEventListener("click",applyPrompt);
+  $("run-copilot").addEventListener("click",run);
+  $("apply-copilot-prompt").addEventListener("click",applyPrompt);
   sync();
 })();
