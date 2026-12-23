@@ -56,7 +56,8 @@ def run(input_path: Path, output_dir: Path, horizon: int = 14) -> dict:
     results = {}
     predictions = {}
     for target in TARGETS:
-        feature_cols = [c for c in featured.columns if c not in {"date", *TARGETS, *COVARIATES}]
+        non_calendar_covariates = set(COVARIATES) - {"day_of_week", "is_holiday"}
+        feature_cols = [c for c in featured.columns if c not in {"date", *TARGETS, *non_calendar_covariates}]
         model = HistGradientBoostingRegressor(max_iter=180, learning_rate=0.06, max_leaf_nodes=15, l2_regularization=1.0, random_state=42)
         model.fit(train[feature_cols], train[target])
         pred = np.maximum(0, model.predict(test[feature_cols]))
