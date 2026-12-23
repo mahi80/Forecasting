@@ -32,6 +32,8 @@
     });
   };
   const render = (data) => {
+    window.__infusionFlowData = data;
+    window.dispatchEvent(new CustomEvent("infusioniq:flow-updated"));
     const s = data.summary;
     $("flow-mean-wait").textContent = fmt(s.mean_wait_minutes) + " min";
     $("flow-p90-wait").textContent = fmt(s.p90_wait_minutes) + " min";
