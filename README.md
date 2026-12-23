@@ -82,7 +82,7 @@ Run the FastAPI application and open `/healthcare-demo` for the interactive comm
 
 `/` serves a dark-themed landing page with the walkthrough video beside the hero copy and launch cards that open each live demo full screen in a new window:
 
-- **Forecasting Workbench** — `/workbench` (CSV upload, diagnostics, h-step rolling-origin backtests and resumable approvals)
+- **Forecasting Workbench** — `/workbench` (one-click live sample forecast or CSV upload, diagnostics, h-step rolling-origin backtests, resumable approvals, forecast chart and CSV export; only model adapters whose packages are installed in the deployment are offered)
 - **Healthcare Command Centre** — `/healthcare-demo` (synthetic infusion capacity intelligence)
 
 The hero walkthrough video is the externally hosted narrated film (linked from PR #8, not stored as a Git binary). Override it with the `LANDING_VIDEO` environment variable (any direct MP4/WebM URL), or drop a video into `docs/assets/` (a file containing `landing` in its name is preferred).

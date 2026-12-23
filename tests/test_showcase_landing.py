@@ -63,3 +63,26 @@ def test_inline_showcase_runs_workflow_without_worker_or_postgres(monkeypatch,tm
     assert page.status_code==200 and "completed" in page.text.lower()
     csv=client.get(job_url+"/forecast.csv")
     assert csv.status_code==200 and csv.text.splitlines()[0].startswith("timestamp,target,model,forecast")
+
+
+def test_sample_forecast_button_runs_real_pipeline(monkeypatch,tmp_path):
+    client=_client(monkeypatch,tmp_path)
+    workbench=client.get("/workbench")
+    assert workbench.status_code==200
+    assert 'action="/demo-job"' in workbench.text
+    created=client.post("/demo-job",follow_redirects=False)
+    assert created.status_code==303
+    job_url=created.headers["location"]
+    for _ in range(3):
+        page=client.get(job_url)
+        assert page.status_code==200
+        resumed=client.post(job_url+"/approve",data={"decision":"approve","notes":"ok","approved_model":""},follow_redirects=False)
+        assert resumed.status_code==303
+    done=client.get(job_url)
+    assert done.status_code==200 and "completed" in done.text.lower()
+    assert "Interactive forecast" in done.text
+    assert "Approved forecast: histgb" in done.text
+    forecast=client.get(job_url+"/forecast.csv")
+    assert forecast.status_code==200
+    assert forecast.text.splitlines()[0].startswith("timestamp,target,model,forecast")
+    assert len(forecast.text.splitlines())==15

@@ -1,5 +1,6 @@
 from pathlib import Path
-import os, uuid
+import os, uuid, importlib.util
+import numpy as np
 from urllib.parse import quote
 from fastapi import FastAPI, Request, UploadFile, File, Form, HTTPException, Depends
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
@@ -28,6 +29,16 @@ MEDIA=BASE/"docs"/"assets"
 if MEDIA.is_dir():
     app.mount("/media",StaticFiles(directory=str(MEDIA)),name="media")
 
+MODEL_DEPS={"histgb":"sklearn","catboost":"catboost","xgboost":"xgboost","lightgbm":"lightgbm",
+            "sarimax":"statsmodels","prophet":"prophet","moment":"momentfm","chronos2":"chronos",
+            "timesfm3":"timesfm3","moirai2":"uni2ts"}
+
+def _model_available(m):
+    if m["id"] in {"mamba","transformer"}:
+        return False
+    dep=MODEL_DEPS.get(m["id"])
+    return bool(dep and importlib.util.find_spec(dep) is not None)
+
 MODEL_OPTIONS=[
  {"id":"histgb","label":"Histogram Gradient Boosting","kind":"ML baseline"},
  {"id":"catboost","label":"CatBoost","kind":"Gradient boosting"},
@@ -42,6 +53,9 @@ MODEL_OPTIONS=[
  {"id":"timesfm3","label":"Google TimesFM 3","kind":"Foundation model · native multivariate"},
  {"id":"moirai2","label":"Salesforce Moirai 2.0","kind":"Foundation model · univariate"},
 ]
+for _option in MODEL_OPTIONS:
+    _option["available"]=_model_available(_option)
+AVAILABLE_MODELS=[m for m in MODEL_OPTIONS if m["available"]]
 
 DEFAULT_LANDING_VIDEO="https://d2ol7oe51mr4n9.cloudfront.net/user_3LE3jxWnEFeOP4lXHceMtXtCgn7/03cf3d32-1309-4780-9e82-116f9bbc5eea.mp4"
 
@@ -162,7 +176,39 @@ async def upload(request:Request,file:UploadFile=File(...),user=Depends(require_
     try: cols=list(pd.read_csv(path,nrows=5).columns)
     except Exception as exc:
         path.unlink(missing_ok=True); raise HTTPException(400,f"Invalid CSV: {exc}")
-    return templates.TemplateResponse(request,"config.html",{"path":str(path),"columns":cols,"models":MODEL_OPTIONS})
+    return templates.TemplateResponse(request,"config.html",{"path":str(path),"columns":cols,"models":AVAILABLE_MODELS})
+
+def _write_sample_dataset(path:Path)->None:
+    rng=np.random.default_rng(42)
+    end=pd.Timestamp.now(tz="UTC").normalize().tz_localize(None)-pd.Timedelta(days=1)
+    dates=pd.date_range(end=end,periods=240,freq="D")
+    idx=np.arange(len(dates))
+    dow=dates.dayofweek.to_numpy()
+    temperature=18+9*np.sin(2*np.pi*idx/365.25)+rng.normal(0,1.4,len(dates))
+    promotion=((idx%14==5)|(idx%14==6)).astype(int)
+    weekday=np.where(dow<5,1.0,0.82)
+    demand=120+0.42*idx+18*weekday+11*promotion+0.35*(temperature-18)+rng.normal(0,3.5,len(dates))
+    pd.DataFrame({"date":dates.strftime("%Y-%m-%d"),"demand":np.round(np.maximum(0,demand),2),
+                  "temperature":np.round(temperature,2),"promotion":promotion}).to_csv(path,index=False)
+
+def _start_job(p,*,timestamp_col,target,regressors,models,frequency,horizon,future_path=None):
+    job=uuid.uuid4().hex
+    state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
+           "regressors":regressors,"models":models,"frequency":frequency,"horizon":horizon,
+           "future_covariates_path":str(future_path) if future_path else None,
+           "status":"queued","approval_notes":[]}
+    start_workflow(state)
+    return job
+
+@app.post("/demo-job")
+def demo_job(user=Depends(require_roles("operator"))):
+    if not AVAILABLE_MODELS: raise HTTPException(503,"No forecasting models are installed in this deployment.")
+    path=UPLOAD/f"{uuid.uuid4().hex}_sample_demand.csv"
+    _write_sample_dataset(path)
+    model="histgb" if any(m["id"]=="histgb" for m in AVAILABLE_MODELS) else AVAILABLE_MODELS[0]["id"]
+    job=_start_job(path,timestamp_col="date",target="demand",regressors=["temperature","promotion"],
+                   models=[model],frequency="D",horizon=14)
+    return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.post("/jobs")
 async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=Form(...),
@@ -172,9 +218,9 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
     p=Path(path).resolve()
     if UPLOAD.resolve() not in p.parents or not p.exists(): raise HTTPException(400,"Invalid uploaded dataset path.")
     if target in regressors or timestamp_col in regressors: raise HTTPException(400,"Target/timestamp cannot be selected as regressors.")
-    allowed={m["id"] for m in MODEL_OPTIONS}
+    allowed={m["id"] for m in AVAILABLE_MODELS}
     if not models: raise HTTPException(400,"Select at least one model.")
-    if not set(models).issubset(allowed): raise HTTPException(400,"One or more selected models are not supported.")
+    if not set(models).issubset(allowed): raise HTTPException(400,"One or more selected models are not installed in this deployment.")
     historical=pd.read_csv(p,nrows=2)
     missing=[c for c in [timestamp_col,target]+regressors if c not in historical.columns]
     if missing: raise HTTPException(400,f"Selected columns are missing from the uploaded file: {missing}")
@@ -194,12 +240,8 @@ async def create_job(path:str=Form(...),timestamp_col:str=Form(...),target:str=F
             future_path=Path(validate_future_covariates(str(future_path),timestamp_col,regressors,last,horizon,frequency))
         except Exception as exc:
             raise HTTPException(400,f"Invalid future covariate CSV: {exc}")
-    job=uuid.uuid4().hex
-    state={"job_id":job,"file_path":str(p),"timestamp_col":timestamp_col,"target":target,
-           "regressors":regressors,"models":models,"frequency":frequency,"horizon":horizon,
-           "future_covariates_path":str(future_path) if future_path else None,
-           "status":"queued","approval_notes":[]}
-    start_workflow(state)
+    job=_start_job(p,timestamp_col=timestamp_col,target=target,regressors=regressors,models=models,
+                   frequency=frequency,horizon=horizon,future_path=future_path)
     return RedirectResponse(f"/jobs/{job}",status_code=303)
 
 @app.get("/jobs/{job}",response_class=HTMLResponse)
