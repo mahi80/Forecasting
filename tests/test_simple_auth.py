@@ -44,6 +44,16 @@ def test_test_test_login_returns_to_main_page(monkeypatch):
         assert "Sign out" in landing.text
         simulator = client.get("/healthcare-simulator")
         assert simulator.status_code == 200
+        assert "Digital twin" in simulator.text
+        assert 'href="/healthcare-simulator#digital-twin"' in simulator.text
+        assert 'id="digital-twin"' in simulator.text
+        assert "Simulation laboratory" in simulator.text
+        assert "Decision intelligence" in simulator.text
+        dashboard = client.get("/healthcare-demo")
+        assert dashboard.status_code == 200
+        assert dashboard.text.index("Capacity planning</a>") < dashboard.text.index("Command centre")
+        assert "Demand forecast" in dashboard.text
+        assert "Operational signals" in dashboard.text
 
 
 def test_open_redirect_is_ignored_after_login(monkeypatch):

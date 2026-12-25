@@ -1,0 +1,33 @@
+<div class="workspace-label">WORKSPACE</div>
+<nav class="side-nav" aria-label="InfusionIQ navigation">
+  <a class="nav-item" href="/healthcare-demo#capacity"><span class="nav-icon">▥</span> Capacity planning</a>
+  <details class="nav-group"{% if request.url.path != '/healthcare-simulator' %} open{% endif %}>
+    <summary class="nav-item nav-parent{% if request.url.path == '/healthcare-demo' %} active{% endif %}">
+      <span class="nav-icon">◫</span> Command centre
+      <span class="nav-caret" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="nav-submenu">
+      <a class="nav-subitem" href="/healthcare-demo">Overview</a>
+      <a class="nav-subitem" href="/healthcare-demo#forecast">Demand forecast</a>
+      <a class="nav-subitem" href="/healthcare-demo#capacity">Capacity planning</a>
+      <a class="nav-subitem" href="/healthcare-demo#signals">Operational signals</a>
+    </div>
+  </details>
+  <details class="nav-group"{% if request.url.path == '/healthcare-simulator' %} open{% endif %}>
+    <summary class="nav-item nav-parent{% if request.url.path == '/healthcare-simulator' %} active{% endif %}">
+      <span class="nav-icon">⌘</span> Capacity simulator
+      <span class="nav-caret" aria-hidden="true">⌄</span>
+    </summary>
+    <div class="nav-submenu">
+      <a class="nav-subitem" href="/healthcare-simulator">Overview</a>
+      <a class="nav-subitem" href="/healthcare-simulator#digital-twin">Digital twin</a>
+      <a class="nav-subitem" href="/healthcare-simulator#simulation-lab">Simulation laboratory</a>
+      <a class="nav-subitem" href="/healthcare-simulator#decision-intelligence">Decision intelligence</a>
+    </div>
+  </details>
+</nav>
+<div class="sidebar-bottom">
+  <div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div>
+  <a class="nav-item muted" href="/workbench">← Forecasting workbench</a>
+  <a class="nav-item muted" href="/">← Showcase home</a>
+</div>

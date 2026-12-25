@@ -13,11 +13,7 @@
 <div class="app-shell">
   <aside class="sidebar">
     <a class="brand" href="/healthcare-demo"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5v30M5 20h30" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".35"/></svg></span><span><b>infusion<span>IQ</span></b><small>CAPACITY INTELLIGENCE</small></span></a>
-    <div class="workspace-label">WORKSPACE</div>
-    <a class="nav-item" href="/healthcare-demo"><span class="nav-icon">◫</span> Command centre</a>
-    <a class="nav-item active" href="/healthcare-simulator"><span class="nav-icon">⌘</span> Capacity simulator <span class="nav-dot"></span></a>
-    <a class="nav-item muted" href="/#"><span class="nav-icon">⌁</span> Forecasting workbench</a>
-    <div class="sidebar-bottom"><div class="secure-card"><span class="secure-icon">◇</span><div><b>Privacy-first demo</b><small>No patient-level data</small></div><span class="secure-check">✓</span></div><a class="nav-item muted" href="/">← Workbench home</a></div>
+    {% include "_healthcare_nav.html" %}
   </aside>
   <main class="main-content sim-main">
     <header class="topbar"><div class="crumbs"><span>OPERATIONS</span><i>/</i><b>Capacity simulator</b></div><div class="top-actions"><span class="live-pill"><i></i> DEMO ENVIRONMENT</span><span class="avatar">IQ</span></div></header>
@@ -43,7 +39,7 @@
       </section>
     </div>
     <section class="panel actions-panel"><div class="panel-heading"><div><span class="section-kicker">04 / OPERATIONAL OPTIONS</span><h3>Where could capacity improve?</h3><p>Simple scenario levers ranked by their modelled effect. Review with authorised operations staff.</p></div><span class="panel-chip">RULE-BASED COMPARISON</span></div><div id="options-grid" class="options-grid"><div class="loading-row">Calculating options…</div></div><div class="signals-disclaimer">These are mathematical scenario comparisons, not an optimiser, staffing directive, or automated patient rescheduling recommendation.</div></section>
-    <section class="panel flow-twin-panel" aria-labelledby="flow-twin-title">
+    <section class="panel flow-twin-panel" id="digital-twin" aria-labelledby="flow-twin-title">
       <div class="panel-heading"><div><span class="section-kicker">05 / PATIENT-FLOW DIGITAL TWIN</span><h3 id="flow-twin-title">Simulate the infusion journey</h3><p>Run seeded stochastic replications across arrivals, assessment, pharmacy preparation, chair assignment, infusion and discharge.</p></div><span class="panel-chip">SYNTHETIC DES · EXPERIMENTAL</span></div>
       <div class="flow-controls">
         <label class="flow-control"><span>Nursing team</span><output id="flow-nurses-out">8</output><input id="flow-nurses" type="range" min="2" max="20" value="8"></label>
@@ -85,7 +81,7 @@
       </div>
       <p class="flow-disclaimer">Resource states are a snapshot inferred from the sample synthetic run, not a live occupancy feed. Nurse skill labels and chair compatibility are placeholders pending facility workflow configuration.</p>
     </section>
-    <section class="panel simulation-lab-panel" aria-labelledby="simulation-lab-title">
+    <section class="panel simulation-lab-panel" id="simulation-lab" aria-labelledby="simulation-lab-title">
       <div class="panel-heading"><div><span class="section-kicker">07 / SIMULATION LABORATORY</span><h3 id="simulation-lab-title">Compare operating policies</h3><p>Compare the current scenario with a resource-augmented alternative using identical seeded assumptions.</p></div><span class="panel-chip">MONTE CARLO · SCENARIO TEST</span></div>
       <div class="policy-controls">
         <label class="flow-control"><span>Additional chairs</span><output id="policy-chairs-out">+2</output><input id="policy-chairs" type="range" min="0" max="8" value="2"></label>
@@ -116,7 +112,7 @@
       </div>
       <p class="flow-disclaimer">This panel documents integration status only. It does not poll external systems, receive patient information or imply that the simulator is synchronised with a real hospital.</p>
     </section>
-    <section class="panel cto-copilot-panel" aria-labelledby="cto-copilot-title">
+    <section class="panel cto-copilot-panel" id="decision-intelligence" aria-labelledby="cto-copilot-title">
       <div class="panel-heading"><div><span class="section-kicker">09 / DECISION INTELLIGENCE</span><h3 id="cto-copilot-title">InfusionIQ operations copilot</h3><p>Turn a demand and capacity scenario into an explainable operational risk assessment and a resource-mix experiment.</p></div><span class="panel-chip">SYNTHETIC DECISION SUPPORT</span></div>
       <div class="copilot-prompt-row"><label for="copilot-prompt">Describe a what-if scenario</label><div><input id="copilot-prompt" type="text" value="What if demand rises 20% and 2 nurses are unavailable?" placeholder="e.g. Demand +20%, two nurses unavailable"><button id="apply-copilot-prompt" class="ghost-btn" type="button">Apply scenario</button></div><small>Rule-based scenario parser for demand uplift and nurse absence; the simulation and optimiser calculate the outcomes.</small></div>
       <div class="copilot-inputs">
